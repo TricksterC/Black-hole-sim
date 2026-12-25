@@ -144,8 +144,8 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     real("uDiskBrightness", s.diskBrightness);
     real("uDiskOpacity", s.diskOpacity);
     real("uCinematic", s.cinematic);
-    // Wrap where the pattern repeats (64 periods of 90) to keep precision.
-    real("uTime", std::fmod(time, 64 * 90.0));
+    // Wrap where the pattern in disk.glsl repeats, to keep precision.
+    real("uTime", std::fmod(time, kTimeRepeats));
     glUniform1i(trace_.uniform("uMaxSteps"), s.maxSteps);
     glUniform1i(trace_.uniform("uShadowOnly"), shadowOnly);
     bindTexture(trace_, "uBlackbody", 0, blackbody_);

@@ -76,8 +76,18 @@ void App::frameLightPaths() {
 
 // After the window or panels change, unless the user has moved the view.
 void App::reframeLightPaths() {
+    if (viewIsAutomatic()) frameLightPaths();
+}
+
+bool App::viewIsAutomatic() const {
     const glm::vec3 now(camera.goalAzimuth(), camera.goalInclinationDegrees(), camera.goalDistance());
-    if (settings.lightPaths && now == framed_) frameLightPaths();
+    return settings.lightPaths && now == framed_;
+}
+
+void App::place(float inclinationDegrees, float distance, float azimuthDegrees) {
+    camera.set(inclinationDegrees, distance);
+    camera.setAzimuth(glm::radians(azimuthDegrees));
+    camera.jump();
 }
 
 void App::setInsets(glm::vec4 insets) {

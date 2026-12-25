@@ -42,6 +42,9 @@ public:
     // Adds light-path lines on top of the window.
     void drawLines(const std::vector<LineVertex>& vertices, float clock, float pixel);
 
+    // Simulated time after which the gas pattern starts over.
+    static constexpr double kTimeRepeats = 64 * 90.0;
+
     Framing framing;
     float dim = 1;  // scene brightness behind the light paths
 

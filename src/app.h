@@ -35,6 +35,10 @@ public:
     void setLightPaths(bool on);
     void setEye(float inclinationDegrees, float distance);
     void setFan(bool horizontal);
+    // Moves the camera at once, wherever it is; for restoring a saved view.
+    void place(float inclinationDegrees, float distance, float azimuthDegrees);
+    // True while light paths are seen from the angle the app chose.
+    bool viewIsAutomatic() const;
     void zoom(float factor) { camera.zoom(factor); }
     void setPinching(bool on) { pinching_ = on; }
     // Share of the window that panels cover: left, top, right, bottom.

@@ -65,7 +65,79 @@ function fold(folded) {
   place();
 }
 
+// Links to a view. The part of the address after # holds the settings that
+// differ from the defaults, and where the viewer is. Quality is left out,
+// since it suits the device rather than the view.
+const sharable = ['spin', 'cinematic', 'bloom', 'exposure', 'stars', 'diskOuter', 'diskKelvin',
+  'diskBrightness', 'diskOpacity', 'speed', 'paused', 'autoOrbit'];
+let defaults;
+const round = (value) => String(Number(value.toFixed(4)));
+
+function viewLink() {
+  const parts = new URLSearchParams();
+  const spot = (...ids) => ids.map((id) => round(get(id))).join('_');
+  const outside = spot('viewAngle', 'viewDistance', 'viewTurn');
+  if (get('lightPaths')) {
+    parts.set('view', spot('eyeAngle', 'eyeDistance', 'eyeTurn'));
+    parts.set('paths', get('horizontalFan') ? 'side' : 'up');
+    if (!get('viewIsAutomatic')) parts.set('from', outside);
+  } else parts.set('view', outside);
+  parts.set('time', round(get('time')));
+  for (const id of sharable) if (get(id) !== defaults[id]) parts.set(id, round(get(id)));
+  return `${location.href.split('#')[0]}#${parts}`;
+}
+
+function openLink() {
+  const parts = new URLSearchParams(location.hash.slice(1));
+  // Links can be cut short or edited, so anything odd is ignored.
+  const spot = (name) => {
+    const numbers = (parts.get(name) ?? '').split('_').map(Number);
+    return numbers.length === 3 && numbers.every(Number.isFinite) ? numbers : null;
+  };
+  const place = (at) => Module.ccall('bh_place', null, Array(3).fill('number'), at);
+  const view = spot('view');
+  if (!view) return;
+  for (const id of sharable) {
+    const input = $(`[data-set="${id}"]`);
+    const value = parts.has(id) ? Number(parts.get(id)) : NaN;
+    if (!Number.isFinite(value)) set(id, defaults[id]);
+    else if (input?.type === 'range') set(id, Math.min(input.max, Math.max(input.min, value)));
+    else set(id, value ? 1 : 0);
+  }
+  const time = Number(parts.get('time') ?? NaN);
+  if (time >= 0 && time < 1e5) set('time', time);
+  set('lightPaths', 0);
+  place(view);
+  if (parts.has('paths')) {
+    set('horizontalFan', parts.get('paths') === 'side' ? 1 : 0);
+    set('lightPaths', 1);
+    if (spot('from')) place(spot('from'));
+  }
+  refresh();
+}
+
+async function copyLink() {
+  const link = viewLink();
+  history.replaceState(null, '', link);
+  let done = 'Copied';
+  try {
+    await navigator.clipboard.writeText(link);
+  } catch {
+    done = 'Link is in the address bar';
+  }
+  announce($('#copy-link'), done);
+}
+
+// Shows a result on the button that caused it, for a moment.
+function announce(button, text) {
+  button.dataset.label ??= button.textContent;
+  button.textContent = text;
+  clearTimeout(button.timer);
+  button.timer = setTimeout(() => { button.textContent = button.dataset.label; }, 2200);
+}
+
 function start() {
+  defaults = Object.fromEntries(sharable.map((id) => [id, get(id)]));
   for (const input of $$('[data-set]')) {
     input.addEventListener('input', () =>
       change(input.dataset.set, input.type === 'checkbox' ? Number(input.checked) : Number(input.value)));
@@ -83,6 +155,7 @@ function start() {
       refresh();
     });
   }
+  $('#copy-link').addEventListener('click', copyLink);
   $('#fold').addEventListener('click', () => fold(!panel.classList.contains('folded')));
 
   // The app's window layer listens on the document and swallows keys, which
@@ -103,10 +176,12 @@ function start() {
   }, true);
 
   addEventListener('resize', place);
+  addEventListener('hashchange', openLink);
   phone.addEventListener('change', place);
   refresh();
   panel.hidden = false;
   fold(phone.matches);
+  openLink();
   message.hidden = true;
 }
 

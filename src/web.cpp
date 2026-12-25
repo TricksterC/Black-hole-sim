@@ -105,6 +105,7 @@ EMSCRIPTEN_KEEPALIVE void bh_set(const char* id, float value) {
     if (name == "horizontalFan") app->setFan(value != 0);
     if (name == "eyeAngle") app->setEye(value, app->eye.goalDistance());
     if (name == "eyeDistance") app->setEye(app->eye.goalInclinationDegrees(), value);
+    if (name == "time") app->time = value;
 }
 
 EMSCRIPTEN_KEEPALIVE float bh_get(const char* id) {
@@ -117,6 +118,12 @@ EMSCRIPTEN_KEEPALIVE float bh_get(const char* id) {
     if (name == "horizontalFan") return s.horizontalFan;
     if (name == "eyeAngle") return app->eye.goalInclinationDegrees();
     if (name == "eyeDistance") return app->eye.goalDistance();
+    if (name == "eyeTurn") return glm::degrees(app->eye.goalAzimuth());
+    if (name == "viewAngle") return app->camera.goalInclinationDegrees();
+    if (name == "viewDistance") return app->camera.goalDistance();
+    if (name == "viewTurn") return glm::degrees(app->camera.goalAzimuth());
+    if (name == "viewIsAutomatic") return app->viewIsAutomatic();
+    if (name == "time") return float(std::fmod(app->time, Renderer::kTimeRepeats));
     if (name == "horizon") return float(kerr::horizon(s.spin));
     if (name == "isco") return float(kerr::isco(s.spin));
     return 0;
@@ -128,6 +135,10 @@ EMSCRIPTEN_KEEPALIVE void bh_look(bool strict) {
 }
 
 EMSCRIPTEN_KEEPALIVE void bh_view(float inclination, float distance) { app->view(inclination, distance); }
+
+EMSCRIPTEN_KEEPALIVE void bh_place(float inclination, float distance, float azimuth) {
+    app->place(inclination, distance, azimuth);
+}
 
 EMSCRIPTEN_KEEPALIVE void bh_insets(float left, float top, float right, float bottom) {
     app->setInsets({left, top, right, bottom});
