@@ -14,7 +14,9 @@ cd dist
 version=$(cat index.js index.wasm style.css ui.js icon.png | sha256sum | cut -c1-10)
 sed -i -E "s/(index\.js|style\.css|ui\.js|icon\.png)(\?v=[0-9a-f]+)?/\1?v=$version/g" index.html
 
-# Sites that show link previews need the picture's full address.
+# Apps that show link previews need full addresses.
 if [[ -n "${VERCEL_PROJECT_PRODUCTION_URL:-}" ]]; then
-  sed -i -E "s#content=\"?[^\" >]*preview\.jpg\"?#content=\"https://$VERCEL_PROJECT_PRODUCTION_URL/preview.jpg\"#" index.html
+  site="https://$VERCEL_PROJECT_PRODUCTION_URL/"
+  sed -i -E "s#^<meta property=\"og:image\" .*#<meta property=\"og:image\" content=\"${site}preview.jpg\">#
+    s#^<meta property=\"og:url\" .*#<meta property=\"og:url\" content=\"$site\">#" index.html
 fi

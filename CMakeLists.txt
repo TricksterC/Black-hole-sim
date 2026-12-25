@@ -65,6 +65,8 @@ if(EMSCRIPTEN)
   target_link_options(sim PUBLIC --use-port=contrib.glfw3 -fwasm-exceptions)
   target_link_options(black_hole PRIVATE
     -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sALLOW_MEMORY_GROWTH=1
+    # Left as written, since some apps cannot read squeezed link preview tags.
+    -sMINIFY_HTML=0
     -sENVIRONMENT=web -sEXPORTED_RUNTIME_METHODS=ccall,HEAPF32,HEAPU8 --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html)
   set_target_properties(black_hole PROPERTIES
     OUTPUT_NAME index SUFFIX .html
