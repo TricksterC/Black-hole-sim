@@ -125,6 +125,7 @@ hole with the mass of the Sun that is about 1.5 km.
 | `src/light_paths.cpp` | The light-path overlay, and the path behind a click |
 | `src/renderer.cpp`, `app.cpp` | Drawing a frame; tying view, time and input together |
 | `src/web.cpp`, `web/` | The web page and its sidebar |
+| `api/` | The visitor count, and messages sent with the heart |
 | `src/ui.cpp` | The desktop controls |
 | `tests/` | Checks against known results |
 | `assets/`, `tools/make_sky.py` | The night sky, and how it was prepared |
@@ -158,6 +159,12 @@ ctest --test-dir build --parallel 4
 **On Vercel.** Import the repository and deploy, with no settings to change.
 `vercel.json` runs `vercel-build.sh`, which fetches the compiler and builds the
 site.
+
+The visitor count and the heart need a small database: in the project's
+**Storage** tab, create an Upstash Redis database, connect it, and redeploy.
+Until then, both stay hidden. Messages are in its list `messages`, newest first.
+The page counts each browser once and stores no addresses. `node --test
+tests/api_test.mjs` checks this part.
 
 ## License
 

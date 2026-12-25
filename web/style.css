@@ -43,7 +43,9 @@ button, input, summary { font: inherit; color: inherit; }
 }
 #rail button:hover, #rail a:hover { background: var(--fill); color: var(--ink); }
 #rail button[aria-pressed="true"] { background: rgb(237 160 77 / 0.18); color: var(--glow); }
-#rail a { margin-top: auto; }
+#rail .gap { flex: 1; }
+#rail button[aria-expanded="true"]#love-toggle { color: var(--glow); }
+#visitors { display: grid; justify-items: center; gap: 1px; padding: 6px 0; color: var(--quiet); font-size: 11px; font-variant-numeric: tabular-nums; }
 #rail svg {
   width: 22px; height: 22px; fill: none; stroke: currentColor;
   stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
@@ -186,12 +188,28 @@ summary:hover::after { border-color: var(--ink); }
 #fall p { grid-column: 1 / -1; font-size: 13px; color: #cfc7bd; }
 #fall dl { grid-template-columns: repeat(3, 104px); }
 
+/* Messages for the author. */
+#love {
+  position: fixed; z-index: 1; left: calc(var(--covered, 0px) + 16px); bottom: 16px; width: 320px; padding: 16px;
+  display: grid; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  transition: left 0.28s cubic-bezier(0.3, 0, 0.1, 1);
+}
+#love p { font-size: 13px; color: #cfc7bd; }
+#love #love-note { color: var(--quiet); }
+#love textarea {
+  width: 100%; padding: 9px 11px; resize: none; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--fill); color: var(--ink); font: inherit;
+}
+#love textarea::placeholder { color: var(--quiet); }
+#love input { position: absolute; left: -9999px; }
+#love [type="submit"] { background: rgb(237 160 77 / 0.22); border-color: rgb(237 160 77 / 0.4); }
+
 #message {
   position: fixed; inset: 0; z-index: 3; display: grid; place-content: center; padding: 2rem;
   font-size: 16px; text-align: center; pointer-events: none;
 }
 #message p { max-width: 34rem; white-space: pre-line; }
-body.bare #panel, body.bare #legend, body.bare #fall { display: none; }
+body.bare #panel, body.bare #legend, body.bare #fall, body.bare #love { display: none; }
 
 @media (pointer: coarse) {
   input[type="range"] { height: 32px; }
@@ -210,10 +228,15 @@ body.bare #panel, body.bare #legend, body.bare #fall { display: none; }
   #panel.folded { width: auto; height: calc(var(--rail) + env(safe-area-inset-bottom)); }
   #rail { width: 100%; height: var(--rail); flex-direction: row; justify-content: space-around; padding: 0 10px; }
   #rail button, #rail a { width: 48px; height: 44px; }
-  #rail a { margin-top: 0; }
+  #rail .gap { display: none; }
+  #visitors { display: flex; align-items: center; gap: 5px; padding: 0; font-size: 12px; }
   #rail #fold svg { rotate: -90deg; }
   #controls { flex: 1; min-height: 0; width: 100%; padding: 4px 20px 24px; }
   #pick, #pick.docked { left: 12px; right: 12px; bottom: calc(var(--covered-below, 0px) + 10px); width: auto; translate: none; }
+  /* At the top, clear of the keyboard. Smaller text would make iPhones zoom in. */
+  #love { left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); bottom: auto; width: auto; }
+  #love textarea { font-size: 16px; }
+
   .wide { display: none; }
   .slim { display: inline; }
   #legend span { text-transform: capitalize; }

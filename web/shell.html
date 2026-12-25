@@ -26,6 +26,8 @@
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
   <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.500c0-7 13-7 13 0M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.200c2.300.8 3.500 2.600 3.500 5.300"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C5 15.500 3 12 3 8.800A4.600 4.600 0 0 1 12 7.500a4.600 4.600 0 0 1 9 1.300C21 12 19 15.500 12 20z"/></symbol>
 </svg>
 
 <canvas id="canvas" aria-label="Interactive view of a spinning black hole" tabindex="0"></canvas>
@@ -65,11 +67,26 @@
   <div class="row"><button type="button" id="fall-stop" title="Stop (Esc)" aria-label="Stop falling"><span class="wide">Stop</span><span class="slim">&times;</span></button></div>
 </div>
 
+<form id="love" aria-labelledby="love-title" hidden>
+  <h2 id="love-title">Show some love</h2>
+  <p>What did you like? What would you want to see here next? Type anything. Only the person who made this will read it.</p>
+  <textarea name="message" rows="4" maxlength="1000" required aria-label="Your message" placeholder="Falling in was my favorite part. Could you add&hellip;"></textarea>
+  <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <p id="love-note" role="status">Want a reply? Add your email or a handle.</p>
+  <div class="row">
+    <button type="submit">Send</button>
+    <button type="button" id="love-close">Close</button>
+  </div>
+</form>
+
 <aside id="panel" aria-label="Controls" hidden>
   <nav id="rail" aria-label="Quick controls">
     <button type="button" id="fold" aria-controls="controls" aria-expanded="true"><svg><use href="#i-panel"/></svg></button>
     <button type="button" data-toggle="lightPaths" title="Light paths (L)" aria-label="Light paths"><svg><use href="#i-rays"/></svg></button>
     <button type="button" data-toggle="paused" title="Pause the gas (Space)" aria-label="Pause the gas"><svg class="when-off"><use href="#i-pause"/></svg><svg class="when-on"><use href="#i-play"/></svg></button>
+    <span class="gap"></span>
+    <div id="visitors" hidden><svg><use href="#i-people"/></svg><span></span></div>
+    <button type="button" id="love-toggle" title="Show some love" aria-label="Show some love" aria-expanded="false" aria-controls="love" hidden><svg><use href="#i-heart"/></svg></button>
     <a href="https://github.com/TricksterC/Black-hole-sim" target="_blank" rel="noopener" title="Source code" aria-label="Source code"><svg><use href="#i-code"/></svg></a>
   </nav>
 

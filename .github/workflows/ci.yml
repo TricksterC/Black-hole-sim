@@ -21,6 +21,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgles-dev libegl-dev libgl1-mesa-dri xvfb
+      - run: node --test tests/api_test.mjs
       - run: cmake -S . -B build
       - run: cmake --build build --parallel
       # Xvfb and Mesa's software renderer stand in for a screen and a GPU.

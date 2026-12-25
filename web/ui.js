@@ -166,6 +166,54 @@ function announce(button, text) {
   button.timer = setTimeout(() => { button.textContent = button.dataset.label; }, 2200);
 }
 
+// How many people have visited, and messages for the author; see api/. Without a
+// database behind them, as when run from a local folder, both stay hidden.
+async function countVisit() {
+  let known = false;
+  try { known = localStorage.getItem('visited') !== null; } catch { /* storage is off */ }
+  const reply = await fetch('api/visitors', { method: known ? 'GET' : 'POST' });
+  if (!reply.ok) return;
+  const { visitors } = await reply.json();
+  try { localStorage.setItem('visited', '1'); } catch { /* storage is off */ }
+  const box = $('#visitors');
+  const short = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+  box.lastElementChild.textContent = visitors < 10000 ? visitors : short.format(visitors);
+  box.title = `Visitor count: ${visitors.toLocaleString('en')}`;
+  box.hidden = $('#love-toggle').hidden = false;
+}
+
+const love = $('#love');
+const loveHint = $('#love-note').textContent;
+function showLove(on) {
+  love.hidden = !on;
+  $('#love-toggle').setAttribute('aria-expanded', on);
+  if (!on) return $('#love-toggle').focus();
+  $('#love-note').textContent = loveHint;
+  love.message.focus();
+}
+
+async function sendLove(e) {
+  e.preventDefault();
+  const button = love.querySelector('[type="submit"]');
+  if (button.disabled || !love.message.value.trim()) return;
+  button.disabled = true;
+  $('#love-note').textContent = 'Sending…';
+  let status = 0;
+  try {
+    const reply = await fetch('api/love', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: love.message.value, website: love.website.value }),
+    });
+    status = reply.status;
+  } catch { /* offline */ }
+  button.disabled = false;
+  if (status === 200) love.reset();
+  $('#love-note').textContent = status === 200 ? 'Sent. Thank you, it means a lot!'
+    : status === 429 ? 'That is a lot of love! Please try again in an hour.'
+    : 'That did not go through. Please try again in a moment.';
+}
+
 const fall = (on) => Module.ccall('bh_fall', null, ['number'], [on ? 1 : 0]);
 const falling = () => !$('#fall').hidden;
 
@@ -197,16 +245,21 @@ function start() {
   $('#fall-stop').addEventListener('click', () => fall(false));
   $('#copy-link').addEventListener('click', copyLink);
   $('#save-image').addEventListener('click', saveImage);
+  $('#love-toggle').addEventListener('click', () => showLove(love.hidden));
+  $('#love-close').addEventListener('click', () => showLove(false));
+  love.addEventListener('submit', sendLove);
   $('#fold').addEventListener('click', () => fold(!panel.classList.contains('folded')));
 
   // The app's window layer listens on the document and swallows keys, which
   // would break sliders and buttons, so keys pressed in the panel stop here.
   for (const type of ['keydown', 'keyup']) {
-    for (const box of [panel, card]) box.addEventListener(type, (e) => e.stopPropagation());
+    for (const box of [panel, card, love]) box.addEventListener(type, (e) => e.stopPropagation());
   }
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
+    if (key === 'escape' && !love.hidden) return showLove(false);
+    if (love.contains(e.target)) return;  // typing
     if (key === 'h') {
       document.body.classList.toggle('bare');
       place();
@@ -229,6 +282,7 @@ function start() {
   fold(phone.matches);
   openLink();
   message.hidden = true;
+  countVisit().catch(() => {});
 }
 
 // The card about a place the user clicked. It sits next to the place, or below
