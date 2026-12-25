@@ -4,6 +4,8 @@ A spinning black hole you can fly around, in your browser or on the desktop. It
 is written in C++ and draws the picture the way nature does: by working out
 where the light in every pixel came from.
 
+**[Open it in your browser](https://spinningblackhole.vercel.app)**. It works on phones too.
+
 ![The black hole seen almost edge-on](docs/edge-on.jpg)
 
 ## What you are looking at
@@ -38,7 +40,8 @@ looking from.
 
 To ask about a single spot, click or tap it. A card says whether its light came
 from the disk, the sky or nowhere, how far it turned on the way, and how much its
-color shifted. **Show its path** draws the route it took.
+color shifted. **Show its path** draws the route it took. On phones the card is one
+line: tap it for the rest, or **Path** for the route.
 
 Then try the **Spin** slider. As the spin grows, the disk's inner edge moves in
 and the shadow flattens on one side.
@@ -58,13 +61,16 @@ The clocks are for a hole as heavy as the one in the middle of our galaxy. From
 the usual starting point the fall takes about an hour, and the part inside only
 seconds, so the camera slows time down as you get close. "Clock far away" is what
 you would read on a distant clock through a telescope. It lags behind yours,
-because you are racing away from its light.
+because you are racing away from its light. Phones leave it out to save room.
+
+## Controls
 
 | Control | Does |
 | --- | --- |
 | Drag, scroll or pinch | Orbit and zoom |
 | Click or tap | See where that light came from |
 | F | Fall in, or stop falling |
+| Esc | Stop falling, or close a card. On the desktop, otherwise quits |
 | L | Light paths |
 | S | Save a sharp image, up to 4K |
 | Space | Pause the gas |
@@ -72,6 +78,10 @@ because you are racing away from its light.
 | H | Hide the controls |
 
 **Copy link** on the web page puts your exact view in the address, ready to share.
+
+At the bottom of the sidebar are the number of visitors and a heart. The heart
+opens a box for telling the author what you liked or what to add next. Messages
+are private: the site has no way to show them.
 
 ## How it works
 
@@ -132,8 +142,10 @@ hole with the mass of the Sun that is about 1.5 km.
 | `third_party/` | One public-domain header, for writing PNG files |
 
 The tests compare the code with exact answers: the shadow's outline pixel by
-pixel, the orbits of light, how far light bends far from the hole, and the
-disk's heat, and which part of the sky is left to see inside the hole. They also check that the GPU and CPU agree on where light came from.
+pixel, the orbits of light, how far light bends far from the hole, the disk's
+heat, and which part of the sky is left to see inside the hole. They also check
+that the GPU and CPU agree on where light came from, and that the visitor count
+and messages keep to their limits.
 
 ## Running it
 
@@ -162,9 +174,18 @@ site.
 
 The visitor count and the heart need a small database: in the project's
 **Storage** tab, create an Upstash Redis database, connect it, and redeploy.
-Until then, both stay hidden. Messages are in its list `messages`, newest first.
-The page counts each browser once and stores no addresses. `node --test
-tests/api_test.mjs` checks this part.
+Until then, both stay hidden, and the rest works without them. To read the
+messages, open the database in Upstash and look at `messages` in the data
+browser, newest first.
+
+Each browser is counted once. Messages can have up to 1,000 characters, with at
+most five an hour from one address and 500 a day in all. Addresses are not
+stored, only a scrambled code that expires after an hour. To check this
+part, with Node.js and no database:
+
+```sh
+node --test tests/api_test.mjs
+```
 
 ## License
 
