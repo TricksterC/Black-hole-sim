@@ -1,0 +1,7 @@
+/build*/
+/dist/
+/.vercel/
+/.vscode/
+/.idea/
+compile_commands.json
+.env*
