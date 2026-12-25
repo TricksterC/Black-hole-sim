@@ -15,6 +15,7 @@
   <symbol id="i-rays" viewBox="0 0 24 24"><path d="M3 5c8 0 10 5 18 7M3 19c8 0 10-5 18-7M3 12h18"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
 </svg>
 
 <canvas id="canvas" aria-label="Interactive view of a spinning black hole" tabindex="0"></canvas>
@@ -38,6 +39,7 @@
     <button type="button" id="fold" aria-controls="controls" aria-expanded="true"><svg><use href="#i-panel"/></svg></button>
     <button type="button" data-toggle="lightPaths" title="Light paths (L)" aria-label="Light paths"><svg><use href="#i-rays"/></svg></button>
     <button type="button" data-toggle="paused" title="Pause the gas (Space)" aria-label="Pause the gas"><svg class="when-off"><use href="#i-pause"/></svg><svg class="when-on"><use href="#i-play"/></svg></button>
+    <a href="https://github.com/TricksterC/Black-hole-sim" target="_blank" rel="noopener" title="Source code" aria-label="Source code"><svg><use href="#i-code"/></svg></a>
   </nav>
 
   <div id="controls">
@@ -124,6 +126,7 @@
     </details>
 
     <footer>
+      <p><a href="https://github.com/TricksterC/Black-hole-sim" target="_blank" rel="noopener">Source code</a></p>
       <p class="mouse">Drag to orbit, scroll to zoom.<br>H hides everything.</p>
       <p class="touch">Drag to orbit, pinch to zoom.</p>
     </footer>
