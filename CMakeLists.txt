@@ -36,8 +36,12 @@ add_custom_command(
   VERBATIM)
 
 add_library(sim STATIC
+  src/blackbody.cpp
+  src/camera.cpp
   src/gl_util.cpp
   src/kerr.cpp
+  src/renderer.cpp
+  src/window.cpp
   ${CMAKE_BINARY_DIR}/embedded.cpp)
 target_include_directories(sim PUBLIC src)
 target_link_libraries(sim PUBLIC glm::glm)
@@ -68,5 +72,11 @@ if(NOT EMSCRIPTEN)
   target_link_libraries(kerr_test PRIVATE sim)
   foreach(name formulas conservation capture deflection disk)
     add_test(NAME kerr_${name} COMMAND kerr_test ${name})
+  endforeach()
+  add_executable(render_test tests/render_test.cpp)
+  target_link_libraries(render_test PRIVATE sim)
+  foreach(spin 0 0.5 0.9 0.998)
+    add_test(NAME render_shadow_${spin} COMMAND render_test ${spin})
+    set_tests_properties(render_shadow_${spin} PROPERTIES SKIP_RETURN_CODE 77)
   endforeach()
 endif()

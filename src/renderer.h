@@ -1,0 +1,35 @@
+#pragma once
+#include <glm/glm.hpp>
+#include <vector>
+
+#include "camera.h"
+#include "gl_util.h"
+#include "settings.h"
+
+// Half-float color texture with a framebuffer to draw into it.
+struct Target {
+    GLuint texture = 0, fbo = 0;
+    glm::ivec2 size{0};
+    void resize(glm::ivec2 wanted);
+};
+
+class Renderer {
+public:
+    // Needs a current OpenGL ES 3 context that can render to half floats.
+    Renderer();
+
+    // Draws to the bound window. The scene is traced at `scale` times `size`.
+    void draw(const Settings& s, const OrbitCamera& camera, glm::ivec2 size, float scale);
+
+    // Traces into an offscreen image; with shadowOnly, white marks escape.
+    void trace(const Settings& s, const OrbitCamera& camera, glm::ivec2 size, bool shadowOnly = false);
+    std::vector<glm::vec4> readTrace() const;
+
+    // Field of view as tangents of the half angles.
+    static glm::vec2 tanFov(const Settings& s, glm::ivec2 size);
+
+private:
+    GLuint vao_ = 0, blackbody_ = 0;
+    Program trace_, composite_;
+    Target scene_;
+};
