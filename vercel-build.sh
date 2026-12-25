@@ -29,7 +29,12 @@ fi
 export PATH="$tools/$cmake/bin:$PATH"
 
 export EMSDK="$tools/emsdk"
-[[ -d "$EMSDK" ]] || git clone --quiet --depth 1 --branch 7.0.5 https://github.com/emscripten-core/emsdk.git "$EMSDK"
+# Vercel keeps folders named node_modules between builds, and with them bits of an
+# earlier download, so look for the tool itself and clear away what is left.
+if [[ ! -x "$EMSDK/emsdk" ]]; then
+  rm -rf "$EMSDK"
+  git clone --quiet --depth 1 --branch 7.0.5 https://github.com/emscripten-core/emsdk.git "$EMSDK"
+fi
 "$EMSDK/emsdk" install 7.0.5
 "$EMSDK/emsdk" activate 7.0.5
 
