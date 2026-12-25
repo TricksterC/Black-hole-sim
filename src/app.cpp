@@ -53,14 +53,19 @@ void describe(Pick& pick, Renderer::Source source, bool eyeAbove, double spin) {
                       ((before.z > hit.z) == eyeAbove ? ", on the side facing you, and " : ", on the side facing away from you, and ") +
                       turned + ". ";
         const double percent = std::round(100 * (path.shift - 1));
+        pick.brief = percent > 0   ? format("%.0f%% bluer", percent)
+                     : percent < 0 ? format("%.0f%% redder", -percent)
+                                   : "color unchanged";
         pick.detail += percent > 0   ? format("Its frequency is up %.0f%%, so it looks bluer and brighter.", percent)
                        : percent < 0 ? format("Its frequency is down %.0f%%, so it looks redder and dimmer.", -percent)
                                      : "Its color is unchanged.";
     } else if (path.end == PathEnd::Sky) {
         pick.title = "Light from the sky";
+        pick.brief = degrees < 3 ? "came straight" : format("turned %.0f\u00b0", degrees);
         pick.detail = format("It passed %.1f GM/c\u00b2 from the center of the hole and ", path.nearest) + turned + ".";
     } else {
         pick.title = "No light";
+        pick.brief = "leads into the hole";
         pick.detail = "This direction leads into the hole, so nothing reaches you from it.";
     }
 }

@@ -37,6 +37,7 @@ struct Pick {
     glm::dvec2 direction{0};  // tangents from straight ahead
     LightPath path;
     std::string title, detail;
+    std::string brief;        // the detail in a few words
     bool aside = false;       // the camera has stepped aside to show the path
     int number = 0;           // tells picks apart
 };

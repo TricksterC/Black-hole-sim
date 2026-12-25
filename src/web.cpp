@@ -149,6 +149,7 @@ EMSCRIPTEN_KEEPALIVE void bh_picture() {
 }
 
 EMSCRIPTEN_KEEPALIVE const char* bh_pick_title() { return app->pick() ? app->pick()->title.c_str() : ""; }
+EMSCRIPTEN_KEEPALIVE const char* bh_pick_brief() { return app->pick() ? app->pick()->brief.c_str() : ""; }
 EMSCRIPTEN_KEEPALIVE const char* bh_pick_detail() { return app->pick() ? app->pick()->detail.c_str() : ""; }
 EMSCRIPTEN_KEEPALIVE void bh_pick_show() { app->showPickedPath(); }
 EMSCRIPTEN_KEEPALIVE void bh_pick_close() { app->closePick(); }

@@ -39,15 +39,16 @@
 </div>
 
 <div id="legend" hidden>
-  <span class="sky">Light from the sky</span>
-  <span class="disk">Light from the disk</span>
-  <span class="dark">Leads into the hole, so you see black</span>
+  <span class="sky"><span class="wide">Light from the </span>sky</span>
+  <span class="disk"><span class="wide">Light from the </span>disk</span>
+  <span class="dark"><span class="wide">Leads into the </span>hole<span class="wide">, so you see black</span></span>
 </div>
 
 <div id="pick-mark" aria-hidden="true" hidden></div>
 <div id="pick" role="status" hidden>
-  <h2></h2>
-  <p></p>
+  <h2><button type="button" id="pick-more" aria-expanded="false" aria-controls="pick-detail">
+    <span id="pick-title"></span> <span id="pick-brief"></span></button></h2>
+  <p id="pick-detail"></p>
   <div class="row">
     <button type="button" id="pick-show">Show its path</button>
     <button type="button" id="pick-close">Close</button>
@@ -59,9 +60,9 @@
   <dl>
     <div><dt>From the center</dt><dd id="fall-radius"></dd></div>
     <div><dt>Your clock</dt><dd id="fall-own"></dd></div>
-    <div><dt>Clock far away</dt><dd id="fall-far"></dd></div>
+    <div class="far"><dt>Clock far away</dt><dd id="fall-far"></dd></div>
   </dl>
-  <div class="row"><button type="button" id="fall-stop" title="Stop (Esc)">Stop</button></div>
+  <div class="row"><button type="button" id="fall-stop" title="Stop (Esc)" aria-label="Stop falling"><span class="wide">Stop</span><span class="slim">&times;</span></button></div>
 </div>
 
 <aside id="panel" aria-label="Controls" hidden>

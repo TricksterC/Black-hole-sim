@@ -190,6 +190,7 @@ function start() {
       refresh();
     });
   }
+  $('#pick-more').addEventListener('click', () => expandPick(!card.classList.contains('open')));
   $('#pick-show').addEventListener('click', () => Module.ccall('bh_pick_show', null, [], []));
   $('#pick-close').addEventListener('click', closePick);
   $('#fall-toggle').addEventListener('click', () => fall(!falling()));
@@ -234,6 +235,10 @@ function start() {
 // the view once the camera has stepped aside to show the light's path.
 const card = $('#pick');
 let shownPick = '';
+function expandPick(open) {
+  card.classList.toggle('open', open);
+  $('#pick-more').setAttribute('aria-expanded', open);
+}
 function showPick(state, number, x, y) {
   const now = `${state} ${number} ${innerWidth} ${innerHeight}`;
   if (now === shownPick) return;
@@ -243,10 +248,18 @@ function showPick(state, number, x, y) {
   mark.hidden = state !== 1;
   refresh();
   if (state === 0) return;
-  card.querySelector('h2').textContent = Module.ccall('bh_pick_title', 'string', [], []);
-  card.querySelector('p').textContent = Module.ccall('bh_pick_detail', 'string', [], []);
+  for (const part of ['title', 'brief', 'detail']) {
+    $(`#pick-${part}`).textContent = Module.ccall(`bh_pick_${part}`, 'string', [], []);
+  }
+  // Phones show the gist, and the rest when tapped.
+  expandPick(false);
+  $('#pick-more').disabled = !phone.matches;
+  if (phone.matches) $('#pick-title').textContent = $('#pick-title').textContent.replace('Light from', 'From');
   $('#pick-show').hidden = state === 2;
-  $('#pick-close').textContent = state === 2 ? 'Back to my view' : 'Close';
+  $('#pick-show').textContent = phone.matches ? 'Path' : 'Show its path';
+  const close = $('#pick-close');
+  close.ariaLabel = state === 2 ? 'Back to my view' : 'Close';
+  close.textContent = !phone.matches ? close.ariaLabel : state === 2 ? 'Back' : '×';
   card.classList.toggle('docked', state === 2);
   card.style.left = card.style.top = '';
   if (state === 2) return;
@@ -260,7 +273,7 @@ function showPick(state, number, x, y) {
 
 // Readings during a fall. Times are for a hole as heavy as the one in the middle
 // of our galaxy, 4.3 million suns, where GM/c³ is 21.2 seconds.
-let fallState = 0;
+let fallState = 0, noteTimer;
 function showFall(state, radius, own, far) {
   if (state !== fallState) {
     fallState = state;
@@ -269,6 +282,10 @@ function showFall(state, radius, own, far) {
     $('#fall-note').textContent = state === 2
       ? 'You are inside the horizon. Nothing marked the crossing, but there is no way back.'
       : 'Falling. Drag to look around.';
+    // Phones have no room to keep the note.
+    $('#fall-note').classList.remove('read');
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => $('#fall-note').classList.add('read'), 5000);
     refresh();
   }
   if (state === 0) return;
