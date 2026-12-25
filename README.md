@@ -158,3 +158,8 @@ ctest --test-dir build --parallel 4
 **On Vercel.** Import the repository and deploy, with no settings to change.
 `vercel.json` runs `vercel-build.sh`, which fetches the compiler and builds the
 site.
+
+## License
+
+The code is under the [MIT License](LICENSE). The star catalog and the Milky Way
+picture have their own terms, listed in [`assets/`](assets/README.md).
