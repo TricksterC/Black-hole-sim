@@ -30,6 +30,16 @@ struct Image {
     std::vector<unsigned char> rgba;
 };
 
+// A place in the picture the user asked about, and where its light came from.
+struct Pick {
+    glm::vec2 at{0};          // share of the window from its top left
+    glm::dvec2 direction{0};  // tangents from straight ahead
+    LightPath path;
+    std::string title, detail;
+    bool aside = false;       // the camera has stepped aside to show the path
+    int number = 0;           // tells picks apart
+};
+
 // The simulation and its view, without any controls.
 class App {
 public:
@@ -53,6 +63,12 @@ public:
     void setFan(bool horizontal);
     // Moves the camera at once, wherever it is; for restoring a saved view.
     void place(float inclinationDegrees, float distance, float azimuthDegrees);
+    // Finds out what is at a place in the window, given from its top left. Only
+    // while looking through the user's own eyes, not with light paths on.
+    void pickAt(glm::vec2 share);
+    void showPickedPath();
+    void closePick();  // and goes back, if the path was being shown
+    const std::optional<Pick>& pick() const { return pick_; }
     // True while light paths are seen from the angle the app chose.
     bool viewIsAutomatic() const;
     void zoom(float factor) { camera.zoom(factor); }
@@ -77,6 +93,8 @@ private:
     void reframeLightPaths();
     void ease(float seconds);
     void continuePicture();
+    void onMouseButton(int button, int action);
+    bool fromAbove() const;
 
     struct Picture {
         glm::ivec2 size;
@@ -93,6 +111,12 @@ private:
     glm::vec2 shift_{0};
     glm::vec3 framed_{0};  // view that frameLightPaths chose
     glm::vec2 size_{1280, 720};
+    std::optional<Pick> pick_;
+    glm::vec2 pickedFor_{0};  // spin and disk size when picked
+    int picks_ = 0;
+    glm::dvec2 pressAt_{0};
+    double pressTime_ = 0;
+    std::optional<glm::dvec2> click_;
     glm::dvec2 cursor_{0};
     bool pressed_ = false, dragging_ = false, pinching_ = false;
     double last_ = 0, clock_ = 0;

@@ -26,6 +26,11 @@ float streaks(float r, float phi, float omega) {
     return sum;
 }
 
+bool onDisk(vec3 x) {
+    float r = sqrt(max(dot(x.xy, x.xy) - uSpin * uSpin, 0.0));
+    return r > uDiskInner && r < uDiskOuter;
+}
+
 // Adds the disk's light where a ray crosses the plane at x with backward
 // momentum p. `observed` is the photon's energy at the camera.
 void crossDisk(vec3 x, vec3 p, float observed, inout vec3 light, inout float clear) {

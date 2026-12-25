@@ -34,6 +34,16 @@
   <span class="dark">Leads into the hole, so you see black</span>
 </div>
 
+<div id="pick-mark" aria-hidden="true" hidden></div>
+<div id="pick" role="status" hidden>
+  <h2></h2>
+  <p></p>
+  <div class="row">
+    <button type="button" id="pick-show">Show its path</button>
+    <button type="button" id="pick-close">Close</button>
+  </div>
+</div>
+
 <aside id="panel" aria-label="Controls" hidden>
   <nav id="rail" aria-label="Quick controls">
     <button type="button" id="fold" aria-controls="controls" aria-expanded="true"><svg><use href="#i-panel"/></svg></button>
@@ -135,8 +145,8 @@
 
     <footer>
       <p><a href="https://github.com/TricksterC/Black-hole-sim" target="_blank" rel="noopener">Source code</a></p>
-      <p class="mouse">Drag to orbit, scroll to zoom.<br>S saves an image, H hides everything.</p>
-      <p class="touch">Drag to orbit, pinch to zoom.</p>
+      <p class="mouse">Drag to orbit, scroll to zoom.<br>Click anything to see where its light came from.<br>S saves an image, H hides everything.</p>
+      <p class="touch">Drag to orbit, pinch to zoom.<br>Tap anything to see where its light came from.</p>
     </footer>
   </div>
 </aside>

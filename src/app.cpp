@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include "kerr.h"
 
@@ -9,6 +10,99 @@
 App::App(GLFWwindow* window, bool touch)
     : window_(window), scaler_(touch ? 0.5f : 0.75f, touch ? 1 / 40.0f : 1 / 60.0f), last_(glfwGetTime()) {
     if (touch) settings.setQuality(Quality::Medium);
+    // A callback, since a quick tap can start and end within one frame.
+    glfwSetWindowUserPointer(window, this);
+    glfwSetMouseButtonCallback(window, [](GLFWwindow* w, int button, int action, int) {
+        static_cast<App*>(glfwGetWindowUserPointer(w))->onMouseButton(button, action);
+    });
+}
+
+void App::onMouseButton(int button, int action) {
+    if (button != GLFW_MOUSE_BUTTON_LEFT) return;
+    glm::dvec2 at;
+    glfwGetCursorPos(window_, &at.x, &at.y);
+    if (action == GLFW_PRESS) {
+        pressAt_ = at;
+        pressTime_ = glfwGetTime();
+    } else if (length(at - pressAt_) < 5 && glfwGetTime() - pressTime_ < 0.5 && !pinching_) {
+        click_ = at;
+    }
+}
+
+namespace {
+
+std::string format(const char* pattern, double value) {
+    char text[160];
+    std::snprintf(text, sizeof text, pattern, value);
+    return text;
+}
+
+// Says in words where the light of a picked place came from.
+void describe(Pick& pick, int source, bool eyeAbove, double spin) {
+    const LightPath& path = pick.path;
+    const double degrees = glm::degrees(path.turned);
+    const std::string turned = degrees < 3 ? "came almost straight to you" : format("turned %.0f\u00b0 on its way", degrees);
+    if (source == Renderer::Ship) {
+        pick.title = "A small ship";
+        pick.detail = "Someone else is out here.";
+    } else if (path.end == PathEnd::Disk) {
+        const glm::dvec3 before = path.points[path.points.size() - 2], hit = path.points.back();
+        pick.title = "Light from the disk";
+        pick.detail = format("It left the gas %.1f GM/c\u00b2 from the center", kerr::radius(hit, spin)) +
+                      ((before.z > 0) == eyeAbove ? ", on the side facing you, and " : ", on the side facing away from you, and ") +
+                      turned + ". ";
+        const double percent = std::round(100 * (path.shift - 1));
+        pick.detail += percent > 0   ? format("Its frequency is up %.0f%%, so it looks bluer and brighter.", percent)
+                       : percent < 0 ? format("Its frequency is down %.0f%%, so it looks redder and dimmer.", -percent)
+                                     : "Its color is unchanged.";
+    } else if (path.end == PathEnd::Sky) {
+        pick.title = "Light from the sky";
+        pick.detail = format("It passed %.1f GM/c\u00b2 from the center of the hole and ", path.nearest) + turned + ".";
+    } else {
+        pick.title = "No light";
+        pick.detail = "This direction leads into the hole, so nothing reaches you from it.";
+    }
+}
+
+}  // namespace
+
+void App::pickAt(glm::vec2 share) {
+    if (settings.lightPaths) return;
+    camera.hold();
+    const glm::ivec2 size(size_);
+    const glm::vec2 uv(share.x, 1 - share.y);
+    const int source = renderer.sourceAt(settings, camera, time, size, uv);
+    Pick pick;
+    pick.at = share;
+    pick.number = ++picks_;
+    pick.direction = (uv * 2.0f - 1.0f - renderer.framing.center()) * renderer.framing.tangent(settings.fovDegrees, size);
+    pick.path = tracePath(camera, settings.spin, settings.diskOuter, pick.direction, source < Renderer::Sky ? source : -1);
+    // Where the ship hangs; see ship.glsl.
+    if (source == Renderer::Ship) endNear(pick.path, {12.7, 2.3, 0.95});
+    describe(pick, source, camera.position().z > 0, settings.spin);
+    if (source == Renderer::Ship) pick.path.end = PathEnd::Sky;  // drawn as light, not as a dark direction
+    pick_ = std::move(pick);
+    pickedFor_ = {settings.spin, settings.diskOuter};
+}
+
+void App::showPickedPath() {
+    if (!pick_ || pick_->aside) return;
+    Pick pick = std::move(*pick_);
+    setLightPaths(true);
+    pick.aside = true;
+    pick_ = std::move(pick);
+    frameLightPaths();
+}
+
+void App::closePick() {
+    if (pick_ && pick_->aside) setLightPaths(false);
+    pick_.reset();
+}
+
+// Whether light paths spread sideways, and so are best seen from above.
+bool App::fromAbove() const {
+    if (pick_ && pick_->aside) return std::abs(pick_->direction.x) > std::abs(pick_->direction.y);
+    return settings.horizontalFan;
 }
 
 void App::handleMouse(float viewHeight, bool pointerOnPanel) {
@@ -29,6 +123,7 @@ void App::view(float inclinationDegrees, float distance) {
 }
 
 void App::setLightPaths(bool on) {
+    pick_.reset();
     if (on == settings.lightPaths) return;
     settings.lightPaths = on;
     if (on) {
@@ -45,30 +140,41 @@ void App::setLightPaths(bool on) {
 }
 
 void App::setEye(float inclinationDegrees, float distance) {
+    pick_.reset();
     eye.set(inclinationDegrees, distance);
     eye.jump();
     if (settings.lightPaths) frameLightPaths();
 }
 
 void App::setFan(bool horizontal) {
+    pick_.reset();
     settings.horizontalFan = horizontal;
     if (settings.lightPaths) frameLightPaths();
 }
 
 // Looks across the fan, with the eye at the right and the hole to the left.
 void App::frameLightPaths() {
-    const float inclination = settings.horizontalFan ? 14.0f : 84.0f;
+    const float inclination = fromAbove() ? 14.0f : 84.0f;
     camera.setAzimuth(eye.goalAzimuth() - 1.5707963f);
     camera.set(inclination, 40);
     OrbitCamera side = camera;
     side.jump();
     const glm::vec2 at(dot(eye.position(), side.right()), dot(eye.position(), side.up()));
-    // Fit a box around the hole and the eye into the free part of the window.
-    const glm::vec2 low = min(glm::vec2(-10), at - 3.0f), high = max(glm::vec2(10, 9), at + glm::vec2(3, 3));
+    const float nearer = -float(dot(eye.position(), side.forward()));
     const glm::vec2 open = size_ * glm::vec2(1 - insets_.x - insets_.z, 1 - insets_.y - insets_.w);
     const glm::vec2 tangent = std::tan(glm::radians(settings.fovDegrees) / 2) * open / std::max(1.0f, std::min(open.x, open.y));
-    const glm::vec2 need = (high - low) * 0.5f / tangent;
-    const float distance = std::min(std::max(need.x, need.y), OrbitCamera::kMaxDistance);
+    // Fit a box around the hole and the eye into the free part of the window.
+    // The eye looks further out when it is nearer to the camera than the hole,
+    // which depends on the distance, so close in on both together.
+    glm::vec2 low, high;
+    float distance = 40;
+    for (int i = 0; i < 8; ++i) {
+        const glm::vec2 seen = at * distance / std::max(distance - nearer, 0.2f * distance);
+        low = min(glm::vec2(-10), seen - 3.0f);
+        high = max(glm::vec2(10, 9), seen + 3.0f);
+        const glm::vec2 need = (high - low) * 0.5f / tangent;
+        distance = std::min(std::max(need.x, need.y), OrbitCamera::kMaxDistance);
+    }
     camera.set(inclination, distance);
     shift_ = -(low + high) * 0.5f / (distance * tangent);
     framed_ = {camera.goalAzimuth(), camera.goalInclinationDegrees(), camera.goalDistance()};
@@ -85,6 +191,7 @@ bool App::viewIsAutomatic() const {
 }
 
 void App::place(float inclinationDegrees, float distance, float azimuthDegrees) {
+    pick_.reset();
     camera.set(inclinationDegrees, distance);
     camera.setAzimuth(glm::radians(azimuthDegrees));
     camera.jump();
@@ -124,7 +231,8 @@ void App::draw(glm::ivec2 size, float scale, float fresh, float pixel) {
     const Projection project{camera.position(), camera.right(), camera.up(), camera.forward(),
                              renderer.framing.tangent(settings.fovDegrees, size), renderer.framing.center()};
     const double sphere = kerr::polarPhotonOrbit(settings.spin);
-    renderer.drawLines(buildLines(paths_, sphere, project, size, 9 * pixel), float(std::fmod(clock_, 1000.0)), pixel);
+    const bool one = pick_ && pick_->aside;
+    renderer.drawLines(buildLines(one ? std::vector{pick_->path} : paths_, sphere, project, size, 9 * pixel), float(std::fmod(clock_, 1000.0)), pixel);
 
     auto label = [&](Overlay::Label& to, glm::dvec3 world) {
         glm::vec2 ndc;
@@ -205,11 +313,18 @@ bool App::frame(bool pointerOnPanel) {
     }
 
     handleMouse(float(windowSize.y), pointerOnPanel);
-    if (settings.autoOrbit && !dragging_) camera.rotate(0.06f * dt);
+    if (click_) {
+        if (!pointerOnPanel) pickAt(*click_ / glm::dvec2(windowSize));
+        click_.reset();
+    }
+    if (settings.autoOrbit && !dragging_ && !pick_) camera.rotate(0.06f * dt);
     camera.update(dt);
     if (!settings.paused) time += double(dt) * settings.speed;
 
     const bool easing = length(insets_ - renderer.framing.insets) + length(shift_ - renderer.framing.shift) > 1e-3f;
+    // What a pick says holds only for the view and hole it was made in.
+    if (pick_ && pickedFor_ != glm::vec2(settings.spin, settings.diskOuter)) pick_.reset();
+    if (pick_ && !pick_->aside && (camera.moving() || easing)) pick_.reset();
     ease(dt);
     const float scale = settings.autoResolution ? scaler_.update(elapsed) : settings.renderScale;
     draw(size, scale, camera.moving() || easing ? 0.6f : 0.18f, pixel_);

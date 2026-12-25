@@ -79,6 +79,36 @@ void drawLabels(const Overlay& overlay, ImVec2 screen) {
     }
 }
 
+void drawPick(App& app, ImVec2 screen) {
+    if (!app.pick()) return;
+    const Pick& pick = *app.pick();
+    const float em = ImGui::GetFontSize();
+    if (pick.aside) {
+        ImGui::SetNextWindowPos({screen.x / 2, screen.y - em}, ImGuiCond_Always, {0.5f, 1});
+    } else {
+        const ImVec2 at(pick.at.x * screen.x, pick.at.y * screen.y);
+        ImGui::GetBackgroundDrawList()->AddCircle(at, 0.7f * em, IM_COL32(255, 243, 227, 255), 0, 2);
+        const bool left = at.x > screen.x - 24 * em;
+        ImGui::SetNextWindowPos({at.x + (left ? -1.5f : 1.5f) * em, at.y}, ImGuiCond_Always, {left ? 1.0f : 0.0f, 0.5f});
+    }
+    const auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove;
+    bool show = false, close = false;
+    if (ImGui::Begin("Picked light", nullptr, flags)) {
+        ImGui::PushTextWrapPos(20 * em);
+        ImGui::TextUnformatted(pick.title.c_str());
+        ImGui::TextDisabled("%s", pick.detail.c_str());
+        ImGui::PopTextWrapPos();
+        if (!pick.aside) {
+            show = ImGui::Button("Show its path");
+            ImGui::SameLine();
+        }
+        close = ImGui::Button(pick.aside ? "Back to my view" : "Close");
+    }
+    ImGui::End();
+    if (show) app.showPickedPath();
+    if (close) app.closePick();
+}
+
 }  // namespace
 
 void Ui::notify(std::string text) {
@@ -96,6 +126,7 @@ void Ui::draw(App& app) {
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     const float em = ImGui::GetFontSize();
     drawLabels(app.overlay, screen);
+    drawPick(app, screen);
     if (glfwGetTime() < noticeUntil_) {
         const float width = ImGui::CalcTextSize(notice_.c_str()).x;
         ImGui::GetForegroundDrawList()->AddText({(screen.x - width) / 2, screen.y - 2.5f * em}, IM_COL32(236, 230, 222, 255),
@@ -162,7 +193,7 @@ void Ui::draw(App& app) {
         }
         ImGui::Separator();
         ImGui::TextDisabled("%.0f fps at %.0f%% resolution", app.overlay.framesPerSecond, app.overlay.renderScale * 100);
-        ImGui::TextDisabled("Drag to orbit, scroll to zoom,\nS saves an image, H hides this");
+        ImGui::TextDisabled("Drag to orbit, scroll to zoom,\nclick to see where light came from,\nS saves an image, H hides this");
         ImGui::PopItemWidth();
     }
     ImGui::End();

@@ -10,35 +10,88 @@ namespace {
 
 constexpr double kFar = 75;  // where sky paths are cut off
 
-LightPath trace(glm::dvec3 x, glm::dvec3 p, double spin, double diskOuter) {
+// Fills in what follows from the points of a path.
+void measure(LightPath& path) {
+    path.turned = 0;
+    path.nearest = length(path.points.front());
+    glm::dvec3 heading(0);
+    for (size_t i = 1; i < path.points.size(); ++i) {
+        path.nearest = std::min(path.nearest, length(path.points[i]));
+        const glm::dvec3 step = path.points[i] - path.points[i - 1];
+        if (length(step) < 1e-9) continue;
+        const glm::dvec3 next = normalize(step);
+        if (length(heading) > 0) path.turned += std::acos(std::clamp(dot(heading, next), -1.0, 1.0));
+        heading = next;
+    }
+}
+
+// Frequency of disk light at the eye over that in the gas, for backward
+// momentum p at x; the same formula as in disk.glsl.
+double diskShift(glm::dvec3 x, glm::dvec3 p, double r, double spin, double observed) {
+    const double root = std::pow(r, 1.5), omega = 1 / (root + spin);
+    const double ut = (1 + spin / root) / std::sqrt(1 - 3 / r + 2 * spin / root);
+    return observed / (ut * (1 + omega * kerr::angularMomentum(x, p)));
+}
+
+// Follows the photon with momentum q (spatial, t) backwards from x.
+LightPath trace(glm::dvec3 x, glm::dvec4 q, double spin, double diskOuter, int crossings) {
     // Backward light around spin +a is forward light around spin -a.
     const double a = -spin, horizon = kerr::horizon(a), inner = kerr::isco(spin);
+    const double observed = -1 / q.w, far = std::max(kFar, 1.5 * length(x));
+    glm::dvec3 p = glm::dvec3(q) * observed;
     LightPath path{PathEnd::Hole, {x}};
-    const double far = std::max(kFar, 1.5 * length(x));
     for (int i = 0; i < 1500; ++i) {
-        const glm::dvec3 before = x;
+        const glm::dvec3 before = x, pBefore = p;
         kerr::step(a, kerr::stepSize(kerr::radius(x, a), a, 0.04), x, p);
         if ((before.z > 0) != (x.z > 0)) {
-            const glm::dvec3 hit = mix(before, x, before.z / (before.z - x.z));
+            const double t = before.z / (before.z - x.z);
+            const glm::dvec3 hit = mix(before, x, t);
             const double r = kerr::radius(hit, a);
-            if (r > inner && r < diskOuter) {
+            if (r > inner && r < diskOuter && crossings-- == 0) {
                 path.points.push_back(hit);
                 path.end = PathEnd::Disk;
-                return path;
+                path.shift = diskShift(hit, mix(pBefore, p, t), r, spin, observed);
+                break;
             }
         }
         path.points.push_back(x);
         const double r = kerr::radius(x, a);
-        if (r < horizon) return path;
+        if (r < horizon) break;
         if (r > far && dot(x, p) > 0) {
             path.end = PathEnd::Sky;
-            return path;
+            break;
         }
     }
-    return path;  // circling the hole for good: effectively dark
+    // Running out of steps means circling the hole for good: effectively dark.
+    measure(path);
+    return path;
 }
 
 }  // namespace
+
+LightPath tracePath(const OrbitCamera& eye, double spin, double diskOuter, glm::dvec2 direction, int crossings) {
+    const glm::dvec3 x = eye.position(), d = normalize(glm::dvec3(direction, 1));
+    const kerr::Frame f = kerr::staticFrame(x, eye.right(), eye.up(), eye.forward(), -spin);
+    return trace(x, f.observer + d.x * f.right + d.y * f.up + d.z * f.forward, spin, diskOuter, crossings);
+}
+
+void endNear(LightPath& path, glm::dvec3 place) {
+    size_t best = 1;
+    glm::dvec3 stop = path.points.back();
+    double distance = 1e9;
+    for (size_t i = 1; i < path.points.size(); ++i) {
+        const glm::dvec3 a = path.points[i - 1], ab = path.points[i] - a;
+        const glm::dvec3 at = a + ab * std::clamp(dot(place - a, ab) / std::max(dot(ab, ab), 1e-12), 0.0, 1.0);
+        if (length(at - place) < distance) {
+            distance = length(at - place);
+            stop = at;
+            best = i;
+        }
+    }
+    path.points.resize(best);
+    path.points.push_back(stop);
+    measure(path);
+}
 
 std::vector<LightPath> traceLightPaths(const OrbitCamera& eye, double spin, double diskOuter, Fan fan) {
     // Aim by closest approach in flat space, denser near the shadow's edge.
@@ -51,7 +104,7 @@ std::vector<LightPath> traceLightPaths(const OrbitCamera& eye, double spin, doub
             const double angle = sign * std::atan(aim / length(x));
             const double side = std::sin(angle), ahead = std::cos(angle);
             const glm::dvec4 p = f.observer + side * (fan == Fan::Vertical ? f.up : f.right) + ahead * f.forward;
-            paths.push_back(trace(x, glm::dvec3(p) / -p.w, spin, diskOuter));
+            paths.push_back(trace(x, p, spin, diskOuter, 0));
         }
     }
     return paths;

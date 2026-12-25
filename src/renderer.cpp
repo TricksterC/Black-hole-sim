@@ -106,8 +106,20 @@ void Renderer::drawLines(const std::vector<LineVertex>& vertices, float clock, f
     glBindVertexArray(vao_);
 }
 
-void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, bool shadowOnly,
-                     glm::vec2 jitterPixels) {
+int Renderer::sourceAt(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, glm::vec2 uv) {
+    // One pixel is enough, aimed by shifting it from the middle of the view.
+    std::swap(scene_, single_);
+    trace(s, camera, time, {1, 1}, Trace::Source, uv - 0.5f, size);
+    const int source = int(std::lround(readTrace()[0].x));
+    std::swap(scene_, single_);
+    return source;
+}
+
+// `jitter` shifts the image as a share of its size. `viewSize` sets the shape of
+// the view when it differs from the image's.
+void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, Trace mode,
+                     glm::vec2 jitter, glm::ivec2 viewSize) {
+    if (viewSize.x == 0) viewSize = size;
     updateDisk(s);
     scene_.resize(size);
     glBindFramebuffer(GL_FRAMEBUFFER, scene_.fbo);
@@ -125,17 +137,16 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     vec4("uUp", frame.up);
     vec4("uForward", frame.forward);
     glUniform3fv(trace_.uniform("uCamera"), 1, glm::value_ptr(glm::vec3(position)));
-    const glm::vec2 tangent = framing.tangent(s.fovDegrees, size), center = framing.center();
+    const glm::vec2 tangent = framing.tangent(s.fovDegrees, viewSize), center = framing.center();
     glUniform2fv(trace_.uniform("uCenter"), 1, glm::value_ptr(center));
     glUniform2fv(trace_.uniform("uTanFov"), 1, glm::value_ptr(tangent));
-    const glm::vec2 jitter = jitterPixels / glm::vec2(size);
     glUniform2fv(trace_.uniform("uJitter"), 1, glm::value_ptr(jitter));
     auto real = [&](const char* name, double v) { glUniform1f(trace_.uniform(name), float(v)); };
     real("uTraceSpin", traceSpin);
     real("uHorizon", kerr::horizon(traceSpin));
     real("uStepScale", s.stepScale);
     real("uEscapeRadius", std::max(60.0, 1.2 * camera.distance()));
-    real("uPixelAngle", 2 * tangent.y / size.y * starSize);
+    real("uPixelAngle", 2 * tangent.y / viewSize.y * starSize);
     real("uStarBrightness", s.starBrightness);
     real("uSpin", s.spin);
     real("uDiskInner", kerr::isco(s.spin));
@@ -147,7 +158,7 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     // Wrap where the pattern in disk.glsl repeats, to keep precision.
     real("uTime", std::fmod(time, kTimeRepeats));
     glUniform1i(trace_.uniform("uMaxSteps"), s.maxSteps);
-    glUniform1i(trace_.uniform("uShadowOnly"), shadowOnly);
+    glUniform1i(trace_.uniform("uMode"), int(mode));
     bindTexture(trace_, "uBlackbody", 0, blackbody_);
     bindTexture(trace_, "uDiskTemperature", 1, disk_);
     drawFullscreen();
@@ -198,7 +209,7 @@ void Renderer::draw(const Settings& s, const OrbitCamera& camera, double time, g
     const unsigned n = frame_++ % 1024;
     const glm::vec2 jitter = fract(glm::vec2(0.7548777f, 0.5698403f) * float(n)) - 0.5f;
     const glm::ivec2 traced = max(glm::ivec2(glm::vec2(size) * scale), glm::ivec2(1));
-    trace(s, camera, time, traced, false, jitter);
+    trace(s, camera, time, traced, Trace::Picture, jitter / glm::vec2(traced));
 
     if (smooth_.size != traced) fresh = 1;
     smooth_.resize(traced);

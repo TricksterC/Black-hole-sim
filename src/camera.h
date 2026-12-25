@@ -13,6 +13,7 @@ public:
     void setAzimuth(float radians) { goal_.azimuth = radians; }
     void update(float seconds);
     void jump() { now_ = goal_; }
+    void hold() { goal_ = now_; }  // stops where it is
 
     // Where the view is heading, ignoring the easing.
     float goalAzimuth() const { return goal_.azimuth; }

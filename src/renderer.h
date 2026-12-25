@@ -37,9 +37,17 @@ public:
     // Where draw() puts the finished image: 0 is the window.
     GLuint output = 0;
 
-    // Traces into an offscreen image; with shadowOnly, white marks escape.
-    void trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, bool shadowOnly = false,
-               glm::vec2 jitterPixels = glm::vec2(0));
+    enum class Trace { Picture, Shadow, Source };
+    // Where a pixel's light comes from. Values below Sky count how many times
+    // the ray crossed the disk before the crossing that supplied the light.
+    enum Source { Sky = 100, Hole = 101, Ship = 102 };
+
+    // What the picture shows at a place, given as a share from the bottom left.
+    int sourceAt(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, glm::vec2 uv);
+
+    // Traces into an offscreen image.
+    void trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, Trace mode = Trace::Picture,
+               glm::vec2 jitter = glm::vec2(0), glm::ivec2 viewSize = glm::ivec2(0));
     std::vector<glm::vec4> readTrace() const;
 
     // Adds light-path lines on top of the window.
@@ -60,7 +68,7 @@ private:
     float diskSpin_ = -1, diskOuter_ = -1;  // what disk_ was built for
     GLuint lineVao_ = 0, lineBuffer_ = 0;
     Program trace_, copy_, down_, up_, composite_, lines_;
-    Target scene_, smooth_;
+    Target scene_, smooth_, single_;
     unsigned frame_ = 0;
     std::vector<Target> bloom_;
 };

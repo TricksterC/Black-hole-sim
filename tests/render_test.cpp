@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
             OrbitCamera camera;
             camera.set(inclination, 25);
             camera.jump();
-            renderer.trace(s, camera, 0, size, true);
+            renderer.trace(s, camera, 0, size, Renderer::Trace::Shadow);
             const auto pixels = renderer.readTrace();
 
             const double a = -double(spin);

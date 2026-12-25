@@ -153,6 +153,19 @@ footer a { color: var(--ink); text-underline-offset: 3px; }
 #legend .disk::before { border-color: var(--disk); }
 #legend .dark::before { border-color: var(--dark); border-top-style: dashed; }
 
+/* A place the user clicked, and what its light has been through. */
+#pick-mark {
+  position: fixed; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; pointer-events: none;
+  border: 2px solid #fff3e3; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+#pick {
+  position: fixed; z-index: 1; width: 290px; padding: 14px 16px; display: grid; gap: 8px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+}
+#pick p { color: #cfc7bd; font-size: 13px; }
+#pick .row { margin-top: 4px; }
+#pick.docked { width: min(440px, 90vw); left: calc(50% + var(--covered, 0px) / 2); bottom: 20px; translate: -50% 0; }
+
 #message {
   position: fixed; inset: 0; z-index: 3; display: grid; place-content: center; padding: 2rem;
   font-size: 16px; text-align: center; pointer-events: none;
@@ -182,6 +195,7 @@ body.bare #panel, body.bare #legend { display: none; }
   #rail a { margin-top: 0; }
   #rail #fold svg { rotate: -90deg; }
   #controls { flex: 1; min-height: 0; width: 100%; padding: 4px 20px 24px; }
+  #pick, #pick.docked { left: 12px; right: 12px; bottom: calc(var(--covered-below, 0px) + 10px); width: auto; translate: none; }
   #legend {
     left: 12px; right: 12px; bottom: calc(var(--covered-below, 0px) + 10px); translate: none; width: auto;
     flex-wrap: wrap; justify-content: center; gap: 2px 16px; padding: 7px 10px; font-size: 12px;

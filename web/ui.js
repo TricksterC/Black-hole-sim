@@ -32,7 +32,7 @@ function refresh() {
   for (const part of $$('[data-needs-off]')) part.hidden = get(part.dataset.needsOff) !== 0;
   $('#horizon').textContent = `${get('horizon').toFixed(2)} GM/c²`;
   $('#isco').textContent = `${get('isco').toFixed(2)} GM/c²`;
-  $('#legend').hidden = get('lightPaths') === 0;
+  $('#legend').hidden = get('lightPaths') === 0 || !card.hidden;
 }
 
 function change(id, value) {
@@ -165,6 +165,8 @@ function announce(button, text) {
   button.timer = setTimeout(() => { button.textContent = button.dataset.label; }, 2200);
 }
 
+const closePick = () => Module.ccall('bh_pick_close', null, [], []);
+
 function start() {
   defaults = Object.fromEntries(sharable.map((id) => [id, get(id)]));
   for (const input of $$('[data-set]')) {
@@ -184,20 +186,25 @@ function start() {
       refresh();
     });
   }
+  $('#pick-show').addEventListener('click', () => Module.ccall('bh_pick_show', null, [], []));
+  $('#pick-close').addEventListener('click', closePick);
   $('#copy-link').addEventListener('click', copyLink);
   $('#save-image').addEventListener('click', saveImage);
   $('#fold').addEventListener('click', () => fold(!panel.classList.contains('folded')));
 
   // The app's window layer listens on the document and swallows keys, which
   // would break sliders and buttons, so keys pressed in the panel stop here.
-  for (const type of ['keydown', 'keyup']) panel.addEventListener(type, (e) => e.stopPropagation());
+  for (const type of ['keydown', 'keyup']) {
+    for (const box of [panel, card]) box.addEventListener(type, (e) => e.stopPropagation());
+  }
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
     if (key === 'h') {
       document.body.classList.toggle('bare');
       place();
-    } else if (key === 'c') fold(!panel.classList.contains('folded'));
+    } else if (key === 'escape') closePick();
+    else if (key === 'c') fold(!panel.classList.contains('folded'));
     else if (key === 's') saveImage();
     else if (key === 'l') toggle('lightPaths');
     else if (key === ' ' && !e.target.closest('button, input, summary')) {
@@ -216,11 +223,40 @@ function start() {
   message.hidden = true;
 }
 
+// The card about a place the user clicked. It sits next to the place, or below
+// the view once the camera has stepped aside to show the light's path.
+const card = $('#pick');
+let shownPick = '';
+function showPick(state, number, x, y) {
+  const now = `${state} ${number} ${innerWidth} ${innerHeight}`;
+  if (now === shownPick) return;
+  shownPick = now;
+  const mark = $('#pick-mark');
+  card.hidden = state === 0;
+  mark.hidden = state !== 1;
+  refresh();
+  if (state === 0) return;
+  card.querySelector('h2').textContent = Module.ccall('bh_pick_title', 'string', [], []);
+  card.querySelector('p').textContent = Module.ccall('bh_pick_detail', 'string', [], []);
+  $('#pick-show').hidden = state === 2;
+  $('#pick-close').textContent = state === 2 ? 'Back to my view' : 'Close';
+  card.classList.toggle('docked', state === 2);
+  card.style.left = card.style.top = '';
+  if (state === 2) return;
+  const left = x * innerWidth, top = y * innerHeight;
+  mark.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`;
+  if (phone.matches) return;
+  const { offsetWidth: width, offsetHeight: height } = card;
+  card.style.left = `${left + 24 + width < innerWidth - 12 ? left + 24 : left - 24 - width}px`;
+  card.style.top = `${Math.max(12, Math.min(innerHeight - height - 12, top - height / 2))}px`;
+}
+
 const labels = [$('#label-eye'), $('#label-sphere')];
 let frames = 0;
 function onFrame() {
   const at = Module.ccall('bh_overlay', 'number', [], []) >> 2;
-  const values = Module.HEAPF32.subarray(at, at + 8);
+  const values = Module.HEAPF32.subarray(at, at + 12);
+  showPick(values[8], values[9], values[10], values[11]);
   labels.forEach((label, i) => {
     const [x, y, visible] = values.subarray(2 + 3 * i, 5 + 3 * i);
     label.style.visibility = visible ? 'visible' : 'hidden';

@@ -137,7 +137,8 @@ int run(int argc, char** argv) {
         if (key == GLFW_KEY_L) app->setLightPaths(!app->settings.lightPaths);
         if (key == GLFW_KEY_S) savePicture(*ui);
         if (key == GLFW_KEY_SPACE) app->settings.paused = !app->settings.paused;
-        if (key == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(w, GLFW_TRUE);
+        if (key == GLFW_KEY_ESCAPE && app->pick()) app->closePick();
+        else if (key == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(w, GLFW_TRUE);
     });
     glfwSetScrollCallback(window, [](GLFWwindow*, double, double y) {
         if (!ui->wantsMouse()) app->zoom(std::exp(-0.12f * float(std::clamp(y, -4.0, 4.0))));

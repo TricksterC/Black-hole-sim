@@ -36,16 +36,24 @@ looking from.
 - **Gold** light came from the disk, often from behind the hole.
 - **Dashed red** directions lead into the hole. No light comes from there, so you see black.
 
+To ask about a single spot, click or tap it. A card says whether its light came
+from the disk, the sky or nowhere, how far it turned on the way, and how much its
+color shifted. **Show its path** draws the route it took.
+
 Then try the **Spin** slider. As the spin grows, the disk's inner edge moves in
 and the shadow flattens on one side.
 
 | Control | Does |
 | --- | --- |
 | Drag, scroll or pinch | Orbit and zoom |
+| Click or tap | See where that light came from |
 | L | Light paths |
+| S | Save a sharp image, up to 4K |
 | Space | Pause the gas |
 | C | Fold the sidebar (web) |
 | H | Hide the controls |
+
+**Copy link** on the web page puts your exact view in the address, ready to share.
 
 ## How it works
 
@@ -90,7 +98,7 @@ hole with the mass of the Sun that is about 1.5 km.
 | `shaders/trace.frag` | The loop that follows each pixel's ray |
 | `shaders/disk.glsl`, `sky.glsl`, `ship.glsl` | What a ray can meet |
 | `src/kerr.cpp` | Exact formulas, the camera's frame, disk temperatures |
-| `src/light_paths.cpp` | The light-path overlay |
+| `src/light_paths.cpp` | The light-path overlay, and the path behind a click |
 | `src/renderer.cpp`, `app.cpp` | Drawing a frame; tying view, time and input together |
 | `src/web.cpp`, `web/` | The web page and its sidebar |
 | `src/ui.cpp` | The desktop controls |
@@ -98,7 +106,7 @@ hole with the mass of the Sun that is about 1.5 km.
 
 The tests compare the code with exact answers: the shadow's outline pixel by
 pixel, the orbits of light, how far light bends far from the hole, and the
-disk's heat.
+disk's heat. They also check that the GPU and CPU agree on where light came from.
 
 ## Running it
 

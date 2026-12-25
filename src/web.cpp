@@ -147,14 +147,20 @@ EMSCRIPTEN_KEEPALIVE void bh_picture() {
     });
 }
 
+EMSCRIPTEN_KEEPALIVE const char* bh_pick_title() { return app->pick() ? app->pick()->title.c_str() : ""; }
+EMSCRIPTEN_KEEPALIVE const char* bh_pick_detail() { return app->pick() ? app->pick()->detail.c_str() : ""; }
+EMSCRIPTEN_KEEPALIVE void bh_pick_show() { app->showPickedPath(); }
+EMSCRIPTEN_KEEPALIVE void bh_pick_close() { app->closePick(); }
+
 EMSCRIPTEN_KEEPALIVE void bh_insets(float left, float top, float right, float bottom) {
     app->setInsets({left, top, right, bottom});
 }
 
 // What changes every frame, as numbers: fps, scale, then x, y, visible for the
-// eye and for the photon sphere.
+// eye and for the photon sphere, then the pick: 0 for none, 1 for one in the
+// view or 2 with its path shown; its number; x and y.
 EMSCRIPTEN_KEEPALIVE const float* bh_overlay() {
-    static float out[8];
+    static float out[12];
     const Overlay& o = app->overlay;
     out[0] = o.framesPerSecond;
     out[1] = o.renderScale;
@@ -164,6 +170,11 @@ EMSCRIPTEN_KEEPALIVE const float* bh_overlay() {
         out[i++] = label.at.y;
         out[i++] = label.visible;
     }
+    const auto& pick = app->pick();
+    out[i++] = !pick ? 0 : pick->aside ? 2 : 1;
+    out[i++] = pick ? float(pick->number) : 0;
+    out[i++] = pick ? pick->at.x : 0;
+    out[i++] = pick ? pick->at.y : 0;
     return out;
 }
 
