@@ -209,7 +209,7 @@ async function sendLove(e) {
   } catch { /* offline */ }
   button.disabled = false;
   if (status === 200) love.reset();
-  $('#love-note').textContent = status === 200 ? 'Sent. Thank you, it means a lot!'
+  $('#love-note').textContent = status === 200 ? 'Sent. Thanks! It means a lot.'
     : status === 429 ? 'That is a lot of love! Please try again in an hour.'
     : 'That did not go through. Please try again in a moment.';
 }
