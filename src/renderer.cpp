@@ -47,6 +47,7 @@ void Target::resize(glm::ivec2 wanted) {
 
 Renderer::Renderer()
     : trace_({"common.glsl", "kerr.glsl", "sky.glsl", "disk.glsl", "trace.frag"}),
+      copy_({"copy.frag"}),
       down_({"bloom_down.frag"}),
       up_({"bloom_up.frag"}),
       composite_({"common.glsl", "composite.frag"}) {
@@ -71,7 +72,8 @@ glm::vec2 Renderer::tanFov(const Settings& s, glm::ivec2 size) {
     return t * glm::vec2(size) / float(std::max(1, std::min(size.x, size.y)));
 }
 
-void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, bool shadowOnly) {
+void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, bool shadowOnly,
+                     glm::vec2 jitterPixels) {
     updateDisk(s);
     scene_.resize(size);
     glBindFramebuffer(GL_FRAMEBUFFER, scene_.fbo);
@@ -91,11 +93,13 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     glUniform3fv(trace_.uniform("uCamera"), 1, glm::value_ptr(glm::vec3(position)));
     const glm::vec2 tangent = tanFov(s, size);
     glUniform2fv(trace_.uniform("uTanFov"), 1, glm::value_ptr(tangent));
+    const glm::vec2 jitter = jitterPixels / glm::vec2(size);
+    glUniform2fv(trace_.uniform("uJitter"), 1, glm::value_ptr(jitter));
     auto real = [&](const char* name, double v) { glUniform1f(trace_.uniform(name), float(v)); };
     real("uTraceSpin", traceSpin);
     real("uHorizon", kerr::horizon(traceSpin));
     real("uStepScale", s.stepScale);
-    real("uEscapeRadius", std::max(100.0, 1.5 * camera.distance()));
+    real("uEscapeRadius", std::max(60.0, 1.2 * camera.distance()));
     real("uPixelAngle", 2 * tangent.y / size.y);
     real("uStarBrightness", s.starBrightness);
     real("uSpin", s.spin);
@@ -125,7 +129,7 @@ void Renderer::bloom() {
     // Shrink the scene step by step, then add the levels back up.
     constexpr int levels = 6;
     bloom_.resize(levels);
-    const Target* source = &scene_;
+    const Target* source = &smooth_;
     down_.use();
     for (int i = 0; i < levels; ++i) {
         Target& level = bloom_[i];
@@ -153,18 +157,34 @@ void Renderer::bloom() {
     glDisable(GL_BLEND);
 }
 
-void Renderer::draw(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, float scale) {
-    trace(s, camera, time, max(glm::ivec2(glm::vec2(size) * scale), glm::ivec2(1)));
+void Renderer::draw(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, float scale,
+                    float fresh) {
+    // Low-discrepancy sub-pixel offsets (the R2 sequence).
+    const unsigned n = frame_++ % 1024;
+    const glm::vec2 jitter = fract(glm::vec2(0.7548777f, 0.5698403f) * float(n)) - 0.5f;
+    const glm::ivec2 traced = max(glm::ivec2(glm::vec2(size) * scale), glm::ivec2(1));
+    trace(s, camera, time, traced, false, jitter);
+
+    if (smooth_.size != traced) fresh = 1;
+    smooth_.resize(traced);
+    glBindFramebuffer(GL_FRAMEBUFFER, smooth_.fbo);
+    glEnable(GL_BLEND);
+    glBlendColor(0, 0, 0, fresh);
+    glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
+    copy_.use();
+    bindTexture(copy_, "uSource", 0, scene_.texture);
+    drawFullscreen();
+    glDisable(GL_BLEND);
     if (s.bloom > 0) bloom();
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, size.x, size.y);
     composite_.use();
     glUniform1f(composite_.uniform("uExposure"), s.exposure);
-    glUniform1f(composite_.uniform("uBloomStrength"), 0.12f * s.bloom);
+    glUniform1f(composite_.uniform("uBloomStrength"), 0.07f * s.bloom);
     glUniform1f(composite_.uniform("uVignette"), s.vignette);
     glUniform1f(composite_.uniform("uAspect"), float(size.x) / float(size.y));
-    bindTexture(composite_, "uScene", 0, scene_.texture);
-    bindTexture(composite_, "uBloom", 1, s.bloom > 0 ? bloom_[0].texture : scene_.texture);
+    bindTexture(composite_, "uScene", 0, smooth_.texture);
+    bindTexture(composite_, "uBloom", 1, s.bloom > 0 ? bloom_[0].texture : smooth_.texture);
     drawFullscreen();
 }

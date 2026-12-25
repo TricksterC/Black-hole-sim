@@ -17,6 +17,8 @@ public:
     glm::dvec3 forward() const;
     glm::dvec3 right() const;
     glm::dvec3 up() const;
+    // True while the view is still visibly moving.
+    bool moving() const;
     float distance() const { return now_.distance; }
     float inclinationDegrees() const { return glm::degrees(now_.inclination); }
 

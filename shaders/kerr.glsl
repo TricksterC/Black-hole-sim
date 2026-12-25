@@ -56,7 +56,8 @@ void kerrStep(real a, real h, INOUT(vec3) x, INOUT(vec3) p) {
 }
 
 // Step length: proportional to radius, with extra care close to the horizon
-// (radius rh), where the innermost light orbits of a fast-spinning hole sit.
+// (radius rh), where the innermost light orbits of a fast-spinning hole sit,
+// and longer strides far out, where light runs nearly straight.
 real kerrStepSize(real r, real rh, real stepScale) {
-    return stepScale * r * clamp(0.15 + 0.6 * (r - rh), 0.0, 1.0);
+    return stepScale * r * clamp(0.15 + 0.6 * (r - rh), 0.0, 1.0) * clamp(0.125 * r, 1.0, 4.0);
 }

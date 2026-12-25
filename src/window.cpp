@@ -13,7 +13,9 @@ GLFWwindow* openWindow(int width, int height, bool visible) {
     glfwSetErrorCallback([](int code, const char* text) { std::fprintf(stderr, "GLFW %d: %s\n", code, text); });
     if (!glfwInit()) return nullptr;
     glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
+#ifndef __EMSCRIPTEN__
     glfwWindowHint(GLFW_CONTEXT_CREATION_API, GLFW_EGL_CONTEXT_API);
+#endif
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
     glfwWindowHint(GLFW_VISIBLE, visible);

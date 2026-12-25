@@ -30,6 +30,11 @@ void OrbitCamera::update(float seconds) {
     now_.distance += k * (goal_.distance - now_.distance);
 }
 
+bool OrbitCamera::moving() const {
+    return std::abs(goal_.azimuth - now_.azimuth) + std::abs(goal_.inclination - now_.inclination) +
+               std::abs(goal_.distance / now_.distance - 1) > 2e-4f;
+}
+
 glm::dvec3 OrbitCamera::position() const {
     const double t = now_.inclination, a = now_.azimuth;
     return double(now_.distance) * glm::dvec3(std::sin(t) * std::cos(a), std::sin(t) * std::sin(a), std::cos(t));
