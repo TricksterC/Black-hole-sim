@@ -40,6 +40,8 @@ vec3 gasGlow(float r, float s, float omega, float ut, float lz, float observed, 
     return uDiskBrightness * blackbody(uDiskKelvin * temperature) * power * (0.4 + 2.4 * n * n);
 }
 
+const float kBetween = 0.83;  // temperature between clouds, relative to theirs
+
 float gasFade(float s, float n) {  // towards the inner and the ragged outer edge
     return smoothstep(0.0, 0.03, s) * (1.0 - smoothstep(0.55, 1.0, s + 0.35 * (n - 0.5)));
 }
@@ -53,9 +55,10 @@ void crossDisk(vec3 x, vec3 p, float observed, float delay, inout vec3 light, in
     float omega = 1.0 / (pow(r, 1.5) + uSpin);
     float s = (r - uDiskInner) / (uDiskOuter - uDiskInner);
     float n = streaks(r, atan(x.y, x.x), omega, uTime - delay);
-    float alpha = clamp(uDiskOpacity * smoothstep(0.22, 0.62, n) * gasFade(s, n), 0.0, 1.0);
+    float alpha = clamp(uDiskOpacity * gasFade(s, n), 0.0, 1.0);
+    float heat = mix(kBetween, 1.0, smoothstep(0.22, 0.62, n));
     float lz = x.x * p.y - x.y * p.x;
-    light += clear * alpha * gasGlow(r, s, omega, orbitClock(x, -uSpin, omega), lz, observed, 1.0, n);
+    light += clear * alpha * gasGlow(r, s, omega, orbitClock(x, -uSpin, omega), lz, observed, heat, n);
     clear *= 1.0 - alpha;
 }
 
@@ -118,15 +121,19 @@ float crossGas(vec3 x0, vec3 x1, vec3 p0, vec3 p1, float delay0, float delay1, f
         float s = (r - uDiskInner) / (uDiskOuter - uDiskInner);
         vec2 n = clouds(r, atan(x.y, x.x), x.z, omega, uTime - mix(delay0, delay1, t));
         // Clouds get sparser with height, which gives the disk an uneven top.
+        // Below them a layer without holes hides whatever is behind the disk.
         float edge = 0.36 + 0.40 * h * h;
-        float density = smoothstep(edge, edge + 0.28, n.x) * gasFade(s, n.x);
+        float cloud = smoothstep(edge, edge + 0.28, n.x);
+        float layer = 1.0 - smoothstep(0.35, 0.75, abs(h));
+        float density = max(cloud, layer) * gasFade(s, n.x);
         if (density <= 0.0) continue;
         float alpha = 1.0 - exp(-5.0 * uDiskOpacity * density * gap / gasHeight(r));
         vec3 p = mix(p0, p1, t);
         float lz = x.x * p.y - x.y * p.x;
-        // Gas is hottest in the middle, where the heat is made.
+        // Gas is hottest in the middle, where the heat is made, and cooler
+        // between the clouds.
         vec3 added = clear * alpha * gasGlow(r, s, omega, orbitClock(x, -uSpin, omega), lz, observed,
-                                             1.03 - 0.2 * h * h, n.y);
+                                             (1.03 - 0.2 * h * h) * mix(kBetween, 1.0, smoothstep(0.1, 0.45, n.x)), n.y);
         light += added;
         clear *= 1.0 - alpha;
         float strength = dot(added, vec3(1.0));
