@@ -85,7 +85,7 @@ The resolution adjusts itself to hold 45 to 60 frames a second, or about 40 on p
 | Light's travel time: you see the far side of the disk later than the near side | The ship is far too big |
 | Color and brightness shifts of the disk | The default look softens those shifts and adds glow |
 
-**Strict physics** in the sidebar turns off the softening and the glow.
+**Strict physics**, under **Look** in the sidebar, turns off the softening and the glow.
 
 The sky is the real one: 41,000 catalogued stars and NASA's map of the Milky Way,
 turned so our galaxy's center lies behind the hole in the opening view. Faint

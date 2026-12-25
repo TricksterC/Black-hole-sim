@@ -59,9 +59,10 @@ button, input, summary { font: inherit; color: inherit; }
 
 h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 18px; }
 h2, summary { font-size: 14px; font-weight: 600; }
-section, details { padding: 16px 0; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+section, details { border-top: 1px solid var(--line); }
+section { padding: 16px 0; display: grid; gap: 12px; }
 h1 + section { border-top: 0; padding-top: 0; }
-section > p, #speedometer, footer { color: var(--quiet); font-size: 13px; }
+section > p, details > p, footer { color: var(--quiet); font-size: 13px; }
 section [data-needs], details [data-needs-off] { display: grid; gap: 12px; }
 
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -122,10 +123,18 @@ input[type="range"]::-moz-range-thumb {
 /* Hidden but kept inside its label: browsers scroll to whatever has the focus. */
 .choice input { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }
 
-summary { cursor: pointer; }
-summary::marker { color: var(--quiet); }
-details:not([open]) { gap: 0; }
+/* Drop-downs: the whole row opens them, and an arrow at its end shows how. */
+details[open] { padding-bottom: 18px; }
 details > * + * { margin-top: 12px; }
+details > summary + * { margin-top: 2px; }
+summary { display: flex; align-items: center; justify-content: space-between; padding: 13px 4px 13px 0; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::after {
+  content: ""; width: 7px; height: 7px; margin-top: -4px; rotate: 45deg; transition: rotate 0.15s, margin 0.15s;
+  border: solid var(--quiet); border-width: 0 1.7px 1.7px 0;
+}
+[open] > summary::after { margin-top: 4px; rotate: 225deg; }
+summary:hover::after { border-color: var(--ink); }
 footer { border-top: 1px solid var(--line); padding-top: 16px; }
 .touch { display: none; }
 
