@@ -1,5 +1,7 @@
 #pragma once
 #include <glm/glm.hpp>
+
+#include <limits>
 #include <vector>
 
 #include "camera.h"
@@ -25,12 +27,10 @@ enum class Fan { Vertical, Horizontal };
 std::vector<LightPath> traceLightPaths(const OrbitCamera& eye, double spin, double diskOuter, Fan fan);
 
 // Traces a single direction, given as tangents to the right and up from
-// straight ahead. Passes through the disk `crossings` times before stopping at
-// it; a negative number ignores the disk.
-LightPath tracePath(const OrbitCamera& eye, double spin, double diskOuter, glm::dvec2 direction, int crossings);
-
-// Cuts a path short where it comes closest to a place.
-void endNear(LightPath& path, glm::dvec3 place);
+// straight ahead, through any gas. Stops after `along` of the ray's parameter,
+// at a place in the disk; without it, goes on to the sky or the hole.
+LightPath tracePath(const OrbitCamera& eye, double spin, glm::dvec2 direction,
+                    double along = std::numeric_limits<double>::infinity());
 
 // A vertex of a glowing screen-space line; see shaders/lines.vert.
 struct LineVertex {

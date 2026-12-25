@@ -12,6 +12,7 @@ using real = double;
 using glm::clamp;
 using glm::dot;
 using std::sqrt;
+inline double max(double a, double b) { return a > b ? a : b; }
 #define OUT(T) T&
 #define INOUT(T) T&
 #include "../shaders/kerr.glsl"
@@ -49,6 +50,8 @@ void derivative(glm::dvec3 x, glm::dvec3 p, double a, glm::dvec3& dx, glm::dvec3
 void step(double a, double h, glm::dvec3& x, glm::dvec3& p) { shared::kerrStep(a, h, x, p); }
 
 double clock(glm::dvec3 x, glm::dvec3 p, double a) { return shared::kerrClock(x, p, a); }
+
+double orbitClock(glm::dvec3 x, double a, double omega) { return shared::orbitClock(x, a, omega); }
 
 double stepSize(double r, double a, double stepScale) {
     return shared::kerrStepSize(r, horizon(a), stepScale);

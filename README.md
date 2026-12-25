@@ -13,7 +13,7 @@ reach you. It is larger than the hole itself, because light passing close by is
 pulled in too. Spin makes it lopsided, since space is dragged around with the
 hole and light travelling along with that drag can pass closer and still escape.
 
-**The glowing disk** is hot gas in orbit. It is flat, like Saturn's rings. The
+**The glowing disk** is hot, cloudy gas in orbit, much wider than it is deep. The
 arch above the shadow is the far side of that same disk, whose light has been
 bent up and over the hole. The ring below is its underside, bent the other way.
 
@@ -65,7 +65,7 @@ For every frame:
 
 1. **Camera.** The CPU works out what an observer hovering at your position would see as straight ahead, up and right in curved space (`kerr.cpp`).
 2. **Trace.** For each pixel, the GPU follows its ray in small steps through the Kerr metric, Einstein's solution for a spinning mass (`kerr.glsl`, `trace.frag`).
-3. **Color.** Where a ray crosses the disk, it picks up light according to the gas's temperature and motion (`disk.glsl`). Rays that escape pick up stars (`sky.glsl`).
+3. **Color.** Inside the disk, the ray gathers light from the gas it passes through, according to its temperature and motion (`disk.glsl`). Rays that escape pick up stars (`sky.glsl`).
 4. **Finish.** Frames are blended to smooth fine edges, then given a glow and film-like contrast (`renderer.cpp`).
 
 Two choices do much of the work:
@@ -81,7 +81,7 @@ The resolution adjusts itself to keep the motion smooth on slower machines.
 | --- | --- |
 | How light bends, and the shadow's shape | Streaks in the gas are random noise carried by the orbit |
 | Where the disk ends and how fast it orbits | The disk is much cooler than most real ones, so its color shows |
-| How disk temperature changes with distance | It has no thickness |
+| How disk temperature changes with distance | How deep the disk is, and how its clouds are shaped. Set **Thickness** to 0 for a flat sheet |
 | Light's travel time: you see the far side of the disk later than the near side | The ship is far too big |
 | Color and brightness shifts of the disk | The default look softens those shifts and adds glow |
 

@@ -182,6 +182,7 @@ void Ui::draw(App& app) {
             ImGui::SliderFloat("Peak temp.", &s.diskKelvin, 2500, 20000, "%.0f K", clamp | ImGuiSliderFlags_Logarithmic);
             ImGui::SliderFloat("Brightness", &s.diskBrightness, 0, 8, "%.2f", clamp);
             ImGui::SliderFloat("Opacity", &s.diskOpacity, 0, 1, "%.2f", clamp);
+            ImGui::SliderFloat("Thickness", &s.diskThickness, 0, 0.2f, "%.2f", clamp);
             ImGui::SliderFloat("Speed", &s.speed, 0, 30, "%.1f", clamp);
             ImGui::Checkbox("Pause", &s.paused);
             ImGui::Checkbox("Light delay", &s.lightDelay);

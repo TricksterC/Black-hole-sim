@@ -38,18 +38,18 @@ std::string format(const char* pattern, double value) {
 }
 
 // Says in words where the light of a picked place came from.
-void describe(Pick& pick, int source, bool eyeAbove, double spin) {
+void describe(Pick& pick, Renderer::Source source, bool eyeAbove, double spin) {
     const LightPath& path = pick.path;
     const double degrees = glm::degrees(path.turned);
     const std::string turned = degrees < 3 ? "came almost straight to you" : format("turned %.0f\u00b0 on its way", degrees);
-    if (source == Renderer::Ship) {
+    if (source.kind == Renderer::Source::Ship) {
         pick.title = "A small ship";
         pick.detail = "Someone else is out here.";
     } else if (path.end == PathEnd::Disk) {
         const glm::dvec3 before = path.points[path.points.size() - 2], hit = path.points.back();
         pick.title = "Light from the disk";
         pick.detail = format("It left the gas %.1f GM/c\u00b2 from the center", kerr::radius(hit, spin)) +
-                      ((before.z > 0) == eyeAbove ? ", on the side facing you, and " : ", on the side facing away from you, and ") +
+                      ((before.z > hit.z) == eyeAbove ? ", on the side facing you, and " : ", on the side facing away from you, and ") +
                       turned + ". ";
         const double percent = std::round(100 * (path.shift - 1));
         pick.detail += percent > 0   ? format("Its frequency is up %.0f%%, so it looks bluer and brighter.", percent)
@@ -71,16 +71,17 @@ void App::pickAt(glm::vec2 share) {
     camera.hold();
     const glm::ivec2 size(size_);
     const glm::vec2 uv(share.x, 1 - share.y);
-    const int source = renderer.sourceAt(settings, camera, time, size, uv);
+    using Source = Renderer::Source;
+    const Source source = renderer.sourceAt(settings, camera, time, size, uv);
     Pick pick;
     pick.at = share;
     pick.number = ++picks_;
     pick.direction = (uv * 2.0f - 1.0f - renderer.framing.center()) * renderer.framing.tangent(settings.fovDegrees, size);
-    pick.path = tracePath(camera, settings.spin, settings.diskOuter, pick.direction, source < Renderer::Sky ? source : -1);
-    // Where the ship hangs; see ship.glsl.
-    if (source == Renderer::Ship) endNear(pick.path, {12.7, 2.3, 0.95});
+    const bool ends = source.kind == Source::Disk || source.kind == Source::Ship;
+    pick.path = ends ? tracePath(camera, settings.spin, pick.direction, source.along)
+                     : tracePath(camera, settings.spin, pick.direction);
     describe(pick, source, camera.position().z > 0, settings.spin);
-    if (source == Renderer::Ship) pick.path.end = PathEnd::Sky;  // drawn as light, not as a dark direction
+    if (source.kind == Source::Ship) pick.path.end = PathEnd::Sky;  // drawn in the plain color
     pick_ = std::move(pick);
     pickedFor_ = {settings.spin, settings.diskOuter};
 }

@@ -10,6 +10,7 @@ struct Settings {
     float diskKelvin = 6500.0f;   // hottest gas; real disks peak far higher
     float diskBrightness = 1.6f;
     float diskOpacity = 0.95f;
+    float diskThickness = 0.07f;  // height over radius; 0 is flat
     float speed = 8.0f;           // simulated GM/c^3 per second
     bool paused = false;
     bool lightDelay = true;       // show gas as it was when its light left
@@ -29,6 +30,7 @@ struct Settings {
     Quality quality = Quality::High;
     int maxSteps = 400;
     float stepScale = 0.08f;
+    float gasStep = 0.3f;         // between samples in the gas, in its heights
     bool autoResolution = true;
     float renderScale = 1.0f;     // used when autoResolution is off
 
@@ -44,7 +46,9 @@ struct Settings {
         const int i = int(q);
         constexpr int steps[] = {200, 300, 400, 800};
         constexpr float scales[] = {0.15f, 0.11f, 0.08f, 0.05f};
+        constexpr float gaps[] = {0.6f, 0.45f, 0.3f, 0.18f};
         maxSteps = steps[i];
+        gasStep = gaps[i];
         stepScale = scales[i];
     }
 };

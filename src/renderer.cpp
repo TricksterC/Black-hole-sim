@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <random>
 #include <stdexcept>
 #include <utility>
 
@@ -73,6 +74,41 @@ Renderer::Renderer()
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, GLsizei(table.size()), 1, 0, GL_RGB, GL_FLOAT, table.data());
     disk_ = makeTexture(GL_LINEAR);
     loadSky();
+    makeNoise();
+}
+
+// Smooth random values in layers, which repeat without a seam.
+void Renderer::makeNoise() {
+    constexpr int n = 96;
+    std::vector<float> sum(size_t(n) * n * n);
+    std::mt19937 random(7);
+    float weight = 0.5f;
+    for (int cells = 8; cells <= 32; cells *= 2, weight /= 2) {
+        std::vector<float> corner(size_t(cells) * cells * cells);
+        for (float& c : corner) c = float(random() % 65536) / 65535;
+        // Neighboring corners and the blend between them, for each texel.
+        struct Between { int a, b; float t; } between[n];
+        for (int i = 0; i < n; ++i) {
+            const float at = float(i * cells) / n, t = at - std::floor(at);
+            between[i] = {int(at), (int(at) + 1) % cells, t * t * (3 - 2 * t)};
+        }
+        const auto value = [&](int x, int y, int z) { return corner[size_t(z * cells + y) * cells + x]; };
+        for (int z = 0, i = 0; z < n; ++z)
+            for (int y = 0; y < n; ++y)
+                for (int x = 0; x < n; ++x, ++i) {
+                    const Between &u = between[x], &v = between[y], &w = between[z];
+                    const auto row = [&](int j, int k) { return glm::mix(value(u.a, j, k), value(u.b, j, k), u.t); };
+                    sum[i] += weight * glm::mix(glm::mix(row(v.a, w.a), row(v.b, w.a), v.t),
+                                                glm::mix(row(v.a, w.b), row(v.b, w.b), v.t), w.t);
+                }
+    }
+    std::vector<unsigned char> texels(sum.size());
+    std::transform(sum.begin(), sum.end(), texels.begin(), [](float v) { return (unsigned char)(v / 0.875f * 255); });
+    glGenTextures(1, &noise_);
+    glBindTexture(GL_TEXTURE_3D, noise_);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage3D(GL_TEXTURE_3D, 0, GL_R8, n, n, n, 0, GL_RED, GL_UNSIGNED_BYTE, texels.data());
 }
 
 void Renderer::loadSky() {
@@ -127,13 +163,13 @@ void Renderer::drawLines(const std::vector<LineVertex>& vertices, float clock, f
     glBindVertexArray(vao_);
 }
 
-int Renderer::sourceAt(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, glm::vec2 uv) {
+Renderer::Source Renderer::sourceAt(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, glm::vec2 uv) {
     // One pixel is enough, aimed by shifting it from the middle of the view.
     std::swap(scene_, single_);
     trace(s, camera, time, {1, 1}, Trace::Source, uv - 0.5f, size);
-    const int source = int(std::lround(readTrace()[0].x));
+    const glm::vec4 found = readTrace()[0];
     std::swap(scene_, single_);
-    return source;
+    return {Source::Kind(std::lround(found.x)), found.y};
 }
 
 // `jitter` shifts the image as a share of its size. `viewSize` sets the shape of
@@ -179,6 +215,9 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     // Wrap where the pattern in disk.glsl repeats, to keep precision.
     real("uTime", std::fmod(time, kTimeRepeats));
     real("uDelay", s.lightDelay);
+    real("uThickness", s.diskThickness);
+    real("uGasStep", s.gasStep);
+    real("uDither", std::fmod(frame_ * 0.6180339887, 1.0));
     glUniform1i(trace_.uniform("uMaxSteps"), s.maxSteps);
     glUniform1i(trace_.uniform("uMode"), int(mode));
     bindTexture(trace_, "uBlackbody", 0, blackbody_);
@@ -186,6 +225,9 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     bindTexture(trace_, "uStarCells", 2, starCells_);
     bindTexture(trace_, "uStars", 3, stars_);
     bindTexture(trace_, "uMilkyWay", 4, milkyWay_);
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_3D, noise_);
+    glUniform1i(trace_.uniform("uNoise"), 5);
     drawFullscreen();
 }
 

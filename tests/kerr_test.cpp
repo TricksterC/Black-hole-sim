@@ -184,6 +184,13 @@ void disk() {
     }
     check(kerr::diskFlux(5.9, 0) == 0, "no light inside the innermost orbit");
     const auto t = kerr::diskTemperature(0.9, 20, 256);
+    // The clock of orbiting gas matches the textbook formula in the disk's plane.
+    for (double spin : {0.0, 0.9}) {
+        const double r = 7, root = std::pow(r, 1.5), omega = 1 / (root + spin);
+        near(kerr::orbitClock({std::sqrt(r * r + spin * spin), 0, 0}, -spin, omega),
+             (1 + spin / root) / std::sqrt(1 - 3 / r + 2 * spin / root), 1e-9, "orbiting clock");
+    }
+
     float peak = 0;
     for (float v : t) peak = std::max(peak, v);
     near(peak, 1, 1e-2, "temperature peaks at 1");

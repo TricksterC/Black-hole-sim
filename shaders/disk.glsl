@@ -26,39 +26,111 @@ float streaks(float r, float phi, float omega, float time) {
     return sum;
 }
 
-bool onDisk(vec3 x) {
-    float r = sqrt(max(dot(x.xy, x.xy) - uSpin * uSpin, 0.0));
-    return r > uDiskInner && r < uDiskOuter;
+// Light from gas at radius r and share s of the way out, where a photon has
+// backward angular momentum lz. n is how dense the gas is, from 0 to 1.
+vec3 gasGlow(float r, float s, float omega, float ut, float lz, float observed, float heat, float n) {
+    // Redshift: photon energy at the camera over its energy in the gas frame.
+    float gravity = observed / ut;
+    float doppler = 1.0 / max(1.0 + omega * lz, 1e-3);
+    float g = gravity * pow(doppler, 1.0 - uCinematic);
+    float temperature = texture(uDiskTemperature, vec2(sqrt(s), 0.5)).r * g * heat;
+    // Bolometric brightness of a black body goes as temperature^4.
+    float power = temperature * temperature;
+    power *= power;
+    return uDiskBrightness * blackbody(uDiskKelvin * temperature) * power * (0.4 + 2.4 * n * n);
 }
 
-// Adds the disk's light where a ray crosses the plane at x with backward
+float gasFade(float s, float n) {  // towards the inner and the ragged outer edge
+    return smoothstep(0.0, 0.03, s) * (1.0 - smoothstep(0.55, 1.0, s + 0.35 * (n - 0.5)));
+}
+
+// A flat disk: adds its light where a ray crosses the plane at x with backward
 // momentum p. `observed` is the photon's energy at the camera, and `delay` how
 // long its light took to arrive.
 void crossDisk(vec3 x, vec3 p, float observed, float delay, inout vec3 light, inout float clear) {
     float r = sqrt(max(dot(x.xy, x.xy) - uSpin * uSpin, 0.0));
     if (r < uDiskInner || r > uDiskOuter) return;
-
-    // Redshift: photon energy at the camera over its energy in the gas frame.
-    float root = pow(r, 1.5);
-    float omega = 1.0 / (root + uSpin);
-    float ut = (1.0 + uSpin / root) / sqrt(max(1.0 - 3.0 / r + 2.0 * uSpin / root, 1e-4));
-    float backwardLz = x.x * p.y - x.y * p.x;
-    float gravity = observed / ut;
-    float doppler = 1.0 / max(1.0 + omega * backwardLz, 1e-3);
-    float g = gravity * pow(doppler, 1.0 - uCinematic);
-
+    float omega = 1.0 / (pow(r, 1.5) + uSpin);
     float s = (r - uDiskInner) / (uDiskOuter - uDiskInner);
-    float temperature = texture(uDiskTemperature, vec2(sqrt(s), 0.5)).r * g;
-
     float n = streaks(r, atan(x.y, x.x), omega, uTime - delay);
-    float density = smoothstep(0.22, 0.62, n) * (1.0 - smoothstep(0.55, 1.0, s + 0.35 * (n - 0.5)));
-    density *= smoothstep(0.0, 0.03, s);
-    float alpha = clamp(uDiskOpacity * density, 0.0, 1.0);
-
-    // Bolometric brightness of a black body goes as temperature^4.
-    float power = temperature * temperature;
-    power *= power;
-    vec3 glow = blackbody(uDiskKelvin * temperature) * power * (0.4 + 1.2 * n * n * 2.0);
-    light += clear * alpha * uDiskBrightness * glow;
+    float alpha = clamp(uDiskOpacity * smoothstep(0.22, 0.62, n) * gasFade(s, n), 0.0, 1.0);
+    float lz = x.x * p.y - x.y * p.x;
+    light += clear * alpha * gasGlow(r, s, omega, orbitClock(x, -uSpin, omega), lz, observed, 1.0, n);
     clear *= 1.0 - alpha;
+}
+
+// A disk with depth, filled with cloudy gas.
+uniform float uThickness;  // height over radius far out, or 0 for a flat disk
+uniform float uGasStep;    // distance between samples, in heights
+uniform highp sampler3D uNoise;  // repeats every unit along each axis
+
+// Half the thickness at radius r. The gas thins out towards the inner edge.
+float gasHeight(float r) {
+    return uThickness * r * (1.0 - 0.8 * sqrt(uDiskInner / max(r, uDiskInner)));
+}
+
+// Like streaks(), with depth, from a prepared noise texture.
+float clouds(float r, float phi, float z, float omega, float time) {
+    const float period = 90.0;
+    float sum = 0.0;
+    for (int k = 0; k < 2; ++k) {
+        float t = time / period + 0.5 * float(k);
+        float age = fract(t);
+        float turned = phi - omega * (age - 0.5) * period;
+        // Twisted, so that repeats of the texture do not line up.
+        vec3 q = vec3(turned * 2.0 / (2.0 * PI) + 0.37 * r, 0.23 * r, 0.25 * z);
+        q += hash3(ivec3(int(mod(floor(t), 64.0)), k, 7), 5);
+        float n = 0.66 * texture(uNoise, q).r + 0.34 * texture(uNoise, q * vec3(2.0, 3.7, 3.1)).r;
+        sum += (1.0 - abs(2.0 * age - 1.0)) * n;
+    }
+    return clamp(0.5 + 2.1 * (sum - 0.5), 0.0, 1.0);  // blending evens it out; undo that
+}
+
+// Adds the gas along a short stretch of a ray, from x0 to x1 but no further
+// than `end` as a share of it. `next` carries the place of the next sample, in
+// steps, from one stretch to the following. Returns where along the stretch the
+// most light was added.
+float crossGas(vec3 x0, vec3 x1, vec3 p0, vec3 p1, float delay0, float delay1, float end, float observed,
+               inout float next, inout vec3 light, inout float clear) {
+    float outer = max(length(x0), length(x1));
+    if (min(length(x0.xy), length(x1.xy)) > uDiskOuter + 0.5) return 0.0;
+    // Only look where the ray is low enough to be in the gas.
+    float top = gasHeight(min(outer, uDiskOuter)), dz = x1.z - x0.z;
+    float from = 0.0, to = end;
+    if (abs(dz) > 1e-6) {
+        float a = (-top - x0.z) / dz, b = (top - x0.z) / dz;
+        from = max(from, min(a, b));
+        to = min(to, max(a, b));
+    } else if (abs(x0.z) > top) return 0.0;
+    if (from >= to) return 0.0;
+
+    float len = length(x1 - x0);
+    float gap = max(uGasStep * gasHeight(max(min(min(length(x0), length(x1)), uDiskOuter), 1.05 * uDiskInner)), len / 32.0);
+    float best = 0.0, where = from, t = from + next * gap / len;
+    for (int i = 0; i < 32 && t < to; ++i, t += gap / len) {
+        vec3 x = mix(x0, x1, t);
+        float r = kerrRadius(x, uSpin);
+        float h = x.z / gasHeight(r);
+        if (r < uDiskInner || r > uDiskOuter || h * h > 1.0) continue;
+        float omega = 1.0 / (pow(r, 1.5) + uSpin);
+        float s = (r - uDiskInner) / (uDiskOuter - uDiskInner);
+        float n = clouds(r, atan(x.y, x.x), x.z, omega, uTime - mix(delay0, delay1, t));
+        // Clouds get sparser with height, which gives the disk an uneven top.
+        float edge = 0.33 + 0.45 * h * h;
+        float density = smoothstep(edge, edge + 0.4, n) * gasFade(s, n);
+        if (density <= 0.0) continue;
+        float alpha = 1.0 - exp(-2.6 * uDiskOpacity * density * gap / gasHeight(r));
+        vec3 p = mix(p0, p1, t);
+        float lz = x.x * p.y - x.y * p.x;
+        // Gas is hottest in the middle, where the heat is made.
+        vec3 added = clear * alpha * gasGlow(r, s, omega, orbitClock(x, -uSpin, omega), lz, observed,
+                                             1.03 - 0.2 * h * h, n);
+        light += added;
+        clear *= 1.0 - alpha;
+        float strength = dot(added, vec3(1.0));
+        if (strength > best) { best = strength; where = t; }
+        if (clear < 0.005) break;
+    }
+    next = clamp((t - to) * len / gap, 0.0, 1.0);
+    return where;
 }

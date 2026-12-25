@@ -47,7 +47,7 @@ constexpr Number numbers[] = {
     {"stars", &Settings::starBrightness}, {"diskOuter", &Settings::diskOuter},
     {"diskKelvin", &Settings::diskKelvin}, {"diskBrightness", &Settings::diskBrightness},
     {"diskOpacity", &Settings::diskOpacity}, {"speed", &Settings::speed},
-    {"renderScale", &Settings::renderScale},
+    {"renderScale", &Settings::renderScale}, {"diskThickness", &Settings::diskThickness},
 };
 struct Switch {
     std::string_view name;

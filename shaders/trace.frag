@@ -17,6 +17,7 @@ uniform vec4 uForward;
 uniform vec2 uTanFov;
 uniform vec2 uCenter;    // where the hole sits on screen
 uniform vec2 uJitter;    // sub-pixel shift in uv, for smoothing over frames
+uniform float uDither;    // changes every frame, to blend samples in the gas
 uniform int uMaxSteps;
 uniform float uStepScale;
 uniform float uEscapeRadius;
@@ -26,7 +27,9 @@ uniform float uDelay;     // 1 to show gas as it was when its light left, or 0
 uniform int uMode;
 const int PICTURE = 0;
 const int SHADOW = 1;  // white where light escapes
-const int SOURCE = 2;  // what gives most of the light, as a Renderer::Source
+const int SOURCE = 2;  // what gives most of the light, and how far along the ray it is
+
+const float DISK = 0.0, SKY = 1.0, HOLE = 2.0, SHIP = 3.0;  // as in Renderer::Source
 // Gas dimmer than this does not stand out against the sky or the hole.
 const float FAINT = 0.02;
 
@@ -43,8 +46,10 @@ void main() {
     float clear = 1.0;  // share of light not yet blocked by the disk
     // Time the light has been under way, beyond a straight trip from the middle.
     float age = -length(uCamera), clockRate = kerrClock(x, p, uTraceSpin);
-    int crossings = 0;
-    float source = 101.0, most = 0.0;  // for SOURCE; starts as the hole
+    float along = 0.0, brightest = 0.0, place = 0.0;  // for SOURCE
+    bool hitsShip = false;
+    // Spread the first sample in the gas evenly among neighboring pixels.
+    float next = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uDither);
     for (int i = 0; i < uMaxSteps; ++i) {
         float r = kerrRadius(x, uTraceSpin);
         if (r < uHorizon) break;
@@ -58,24 +63,24 @@ void main() {
         age += 0.5 * h * (before + clockRate);
         vec3 hull;
         float ship = hitShip(x0, x, hull);
-        if ((x0.z > 0.0) != (x.z > 0.0)) {
-            float t = x0.z / (x0.z - x.z);
-            vec3 at = mix(x0, x, t);
-            if (t < ship) {
-                vec3 dark = light;
-                crossDisk(at, mix(p0, p, t), observed, uDelay * mix(age0, age, t), light, clear);
-                if (uMode == SOURCE && onDisk(at)) {
-                    float added = dot(light - dark, vec3(0.2126, 0.7152, 0.0722));
-                    if (added > most) { most = added; source = float(crossings); }
-                    ++crossings;
-                }
-            }
+        float end = min(ship, 1.0), at = 0.0;
+        float delay0 = uDelay * age0, delay1 = uDelay * age;
+        vec3 dark = light;
+        if (uThickness > 0.0) {
+            at = crossGas(x0, x, p0, p, delay0, delay1, end, observed, next, light, clear);
+        } else if ((x0.z > 0.0) != (x.z > 0.0)) {
+            at = x0.z / (x0.z - x.z);
+            if (at < end) crossDisk(mix(x0, x, at), mix(p0, p, at), observed, mix(delay0, delay1, at), light, clear);
         }
+        float added = dot(light - dark, vec3(0.2126, 0.7152, 0.0722));
+        if (added > brightest) { brightest = added; place = along + at * h; }
         if (ship < 1.5) {
             light += clear * hull;
-            if (clear > 0.5) { most = 1e9; source = 102.0; }
+            hitsShip = clear > 0.5;
+            if (hitsShip) place = along + ship * h;
             break;
         }
+        along += h;
         if (clear < 0.005) break;
     }
 
@@ -85,8 +90,9 @@ void main() {
     float footprint = length(fwidth(dir)) * 0.7;
 
     if (uMode == SOURCE) {
-        if (clear * FAINT > most) source = escaped ? 100.0 : 101.0;
-        color = vec4(source, 0.0, 0.0, 1.0);
+        float disk = dot(light, vec3(0.2126, 0.7152, 0.0722));
+        float source = hitsShip ? SHIP : disk > clear * FAINT ? DISK : escaped ? SKY : HOLE;
+        color = vec4(source, place, 0.0, 1.0);
         return;
     }
     if (uMode == SHADOW) { color = vec4(vec3(escaped ? 1.0 : 0.0), 1.0); return; }

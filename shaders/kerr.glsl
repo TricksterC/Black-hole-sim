@@ -53,6 +53,17 @@ real kerrClock(vec3 x, vec3 p, real a) {
     return 1.0 + f * (1.0 + lp);
 }
 
+// Gas circling at angular speed omega against the direction of spin a, as disk
+// gas does when time is run backwards: its coordinate time per unit of its own.
+real orbitClock(vec3 x, real a, real omega) {
+    real r = kerrRadius(x, a);
+    real r2 = r * r;
+    real across = x.x * x.x + x.y * x.y;
+    real f = 2.0 * r2 * r / (r2 * r2 + a * a * x.z * x.z);
+    real drag = 1.0 + omega * a * across / (r2 + a * a);
+    return 1.0 / sqrt(max(1.0 - omega * omega * across - f * drag * drag, 1e-4));
+}
+
 // One fourth-order Runge-Kutta step of size h.
 void kerrStep(real a, real h, INOUT(vec3) x, INOUT(vec3) p) {
     vec3 x1; vec3 p1; vec3 x2; vec3 p2; vec3 x3; vec3 p3; vec3 x4; vec3 p4;

@@ -38,12 +38,14 @@ public:
     GLuint output = 0;
 
     enum class Trace { Picture, Shadow, Source };
-    // Where a pixel's light comes from. Values below Sky count how many times
-    // the ray crossed the disk before the crossing that supplied the light.
-    enum Source { Sky = 100, Hole = 101, Ship = 102 };
+    // Where most of a pixel's light comes from.
+    struct Source {
+        enum Kind { Disk, Sky, Hole, Ship } kind;
+        float along;  // for the disk and the ship: how far along the ray, in its parameter s
+    };
 
     // What the picture shows at a place, given as a share from the bottom left.
-    int sourceAt(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, glm::vec2 uv);
+    Source sourceAt(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, glm::vec2 uv);
 
     // Traces into an offscreen image.
     void trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, Trace mode = Trace::Picture,
@@ -62,11 +64,12 @@ public:
 
 private:
     void loadSky();
+    void makeNoise();
     void updateDisk(const Settings& s);
     void bloom();
 
     GLuint vao_ = 0, blackbody_ = 0, disk_ = 0;
-    GLuint starCells_ = 0, stars_ = 0, milkyWay_ = 0;
+    GLuint starCells_ = 0, stars_ = 0, milkyWay_ = 0, noise_ = 0;
     float diskSpin_ = -1, diskOuter_ = -1;  // what disk_ was built for
     GLuint lineVao_ = 0, lineBuffer_ = 0;
     Program trace_, copy_, down_, up_, composite_, lines_;
