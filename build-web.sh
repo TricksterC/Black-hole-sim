@@ -11,5 +11,10 @@ cmake --build build-web --parallel
 
 # Name the files by their content, so browsers never mix old and new ones.
 cd dist
-version=$(cat index.js index.wasm style.css ui.js | sha256sum | cut -c1-10)
-sed -i -E "s/(index\.js|style\.css|ui\.js)(\?v=[0-9a-f]+)?/\1?v=$version/g" index.html
+version=$(cat index.js index.wasm style.css ui.js icon.png | sha256sum | cut -c1-10)
+sed -i -E "s/(index\.js|style\.css|ui\.js|icon\.png)(\?v=[0-9a-f]+)?/\1?v=$version/g" index.html
+
+# Sites that show link previews need the picture's full address.
+if [[ -n "${VERCEL_PROJECT_PRODUCTION_URL:-}" ]]; then
+  sed -i -E "s#content=\"?[^\" >]*preview\.jpg\"?#content=\"https://$VERCEL_PROJECT_PRODUCTION_URL/preview.jpg\"#" index.html
+fi
