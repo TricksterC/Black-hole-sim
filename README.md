@@ -1,67 +1,126 @@
 # Black hole
 
-An interactive Kerr (spinning) black hole in C++. Every pixel follows a light
-ray backwards through curved spacetime on the GPU, in real time. It runs as a
-desktop app and, compiled to WebAssembly, in the browser.
+A spinning black hole you can fly around, in your browser or on the desktop. It
+is written in C++ and draws the picture the way nature does: by working out
+where the light in every pixel came from.
 
-Drag to orbit, scroll or pinch to zoom. Space pauses the gas, L shows light
-paths, H hides the controls, and on the web C folds the sidebar.
+![The black hole seen almost edge-on](docs/edge-on.jpg)
 
-**Light paths** steps the camera aside and leaves "You" where you were looking
-from. Lines show how light reaches that eye: blue from the sky, gold from the
-disk, and dashed red for directions that lead into the hole, which look black.
-They come from the same integrator that draws the picture.
+## What you are looking at
 
-## Build
+**The dark middle** is the hole's shadow: directions from which no light can
+reach you. It is larger than the hole itself, because light passing close by is
+pulled in too. Spin makes it lopsided, since space is dragged around with the
+hole and light travelling along with that drag can pass closer and still escape.
 
-**Desktop** (Linux; needs CMake 3.25+, a C++20 compiler, and the X11 and OpenGL ES headers):
+**The glowing disk** is hot gas in orbit. It is flat, like Saturn's rings. The
+arch above the shadow is the far side of that same disk, whose light has been
+bent up and over the hole. The ring below is its underside, bent the other way.
 
-    cmake -S . -B build && cmake --build build --parallel
-    ./build/black_hole
-    ctest --test-dir build --parallel 4
+**One side is brighter** because gas there is moving towards you at a large
+fraction of the speed of light, which brightens its light and shifts it to blue.
 
-`./build/black_hole --help` lists options for screenshots and benchmarks.
+**The thin bright line** hugging the shadow is light that went around the hole
+before reaching you.
 
-**Web** (needs the [Emscripten SDK](https://emscripten.org), found through `EMSDK` or in `~/emsdk`):
+And there is a tiny ship above the disk, for anyone who has seen *Interstellar*.
 
-    ./build-web.sh
-    python3 -m http.server -d dist
+## Seeing how it works
 
-## Deploy to Vercel
+Turn on **Light paths** and the camera steps aside, leaving "You" where you were
+looking from.
 
-The site is the static `dist/` folder. To deploy by hand, build it and run:
+![Light paths bending around the hole to the viewer's eye](docs/light-paths.jpg)
 
-    npx vercel link --cwd dist
-    npx vercel deploy dist --prod
+- **Blue** light came from the sky.
+- **Gold** light came from the disk, often from behind the hole.
+- **Dashed red** directions lead into the hole. No light comes from there, so you see black.
 
-To deploy on every push to `main`, add three repository secrets on GitHub:
-`VERCEL_TOKEN` (from your Vercel account settings), and `VERCEL_ORG_ID` and
-`VERCEL_PROJECT_ID` (from `dist/.vercel/project.json` after linking). Without
-them the workflow builds and tests but skips the deploy. Leave Vercel's own Git
-integration off, since its build machines do not have Emscripten.
+Then try the **Spin** slider. As the spin grows, the disk's inner edge moves in
+and the shadow flattens on one side.
 
-## What is real and what is not
+| Control | Does |
+| --- | --- |
+| Drag, scroll or pinch | Orbit and zoom |
+| L | Light paths |
+| Space | Pause the gas |
+| C | Fold the sidebar (web) |
+| H | Hide the controls |
 
-Computed from general relativity:
+## How it works
 
-- Light paths, by integrating the Kerr geodesic equations in Kerr-Schild coordinates.
-- The disk's inner edge, orbital speeds and temperature profile (Page and Thorne, 1974).
-- Doppler and gravitational shifts of the disk's color and brightness.
+Following light forwards would waste nearly all of it, since almost none reaches
+the camera. So each pixel sends one ray *backwards* from the eye and asks what it
+hits: the disk, the sky, or the hole.
 
-Artistic or simplified:
+For every frame:
 
-- The *Cinematic* look softens Doppler contrast and adds bloom and a vignette. *Strict physics* turns these off.
-- The disk is flat, its streaks are procedural noise carried by the orbits, and it is far cooler than most real ones, so its color is visible.
-- Light travel time across the disk is ignored, as are color shifts of the stars.
-- The sky is invented.
-- A tiny ring ship, a nod to *Interstellar*, hangs above the disk. It is far too large and holds still, which would need engines.
+1. **Camera.** The CPU works out what an observer hovering at your position would see as straight ahead, up and right in curved space (`kerr.cpp`).
+2. **Trace.** For each pixel, the GPU follows its ray in small steps through the Kerr metric, Einstein's solution for a spinning mass (`kerr.glsl`, `trace.frag`).
+3. **Color.** Where a ray crosses the disk, it picks up light according to the gas's temperature and motion (`disk.glsl`). Rays that escape pick up stars (`sky.glsl`).
+4. **Finish.** Frames are blended to smooth fine edges, then given a glow and film-like contrast (`renderer.cpp`).
 
-## Layout
+Two choices do much of the work:
 
-- `shaders/kerr.glsl`: the light-path integrator, compiled as both GLSL and C++ so the tests check the code the GPU runs.
-- `shaders/`: tracer, disk, sky, bloom and final color.
-- `src/kerr.cpp`: exact formulas, camera frame and disk temperatures.
-- `src/light_paths.cpp`: the light-path overlay.
-- `src/`: renderer, camera, controls and automatic resolution.
-- `web/`: the web page and its sidebar; the desktop app uses Dear ImGui instead.
-- `tests/`: physics checks, and a pixel comparison of the drawn shadow with the exact one.
+- **Coordinates.** The usual ones for a spinning hole break down at its edge and above its poles. This project uses Kerr-Schild coordinates, which stay smooth in both places, so rays can fall in without glitches.
+- **One integrator, compiled twice.** `kerr.glsl` is valid as both GLSL and C++. The GPU draws with it, the light paths use it, and the tests check it.
+
+The resolution adjusts itself to keep the motion smooth on slower machines.
+
+## Real or artistic?
+
+| Physics | Artistic license |
+| --- | --- |
+| How light bends, and the shadow's shape | Streaks in the gas are random noise carried by the orbit |
+| Where the disk ends and how fast it orbits | The disk is much cooler than most real ones, so its color shows |
+| How disk temperature changes with distance | It has no thickness, and light's travel time is ignored |
+| Color and brightness shifts of the disk | The default look softens those shifts and adds glow |
+
+**Strict physics** in the sidebar turns off the softening and the glow. The stars
+are invented, and the ship is far too big.
+
+Distances are in units of GM/c², half the radius of a non-spinning hole. For a
+hole with the mass of the Sun that is about 1.5 km.
+
+## Finding your way around
+
+| Where | What |
+| --- | --- |
+| `shaders/kerr.glsl` | How light moves. The heart of the project |
+| `shaders/trace.frag` | The loop that follows each pixel's ray |
+| `shaders/disk.glsl`, `sky.glsl`, `ship.glsl` | What a ray can meet |
+| `src/kerr.cpp` | Exact formulas, the camera's frame, disk temperatures |
+| `src/light_paths.cpp` | The light-path overlay |
+| `src/renderer.cpp`, `app.cpp` | Drawing a frame; tying view, time and input together |
+| `src/web.cpp`, `web/` | The web page and its sidebar |
+| `src/ui.cpp` | The desktop controls |
+| `tests/` | Checks against known results |
+
+The tests compare the code with exact answers: the shadow's outline pixel by
+pixel, the orbits of light, how far light bends far from the hole, and the
+disk's heat.
+
+## Running it
+
+**In the browser.** Install the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html)
+in `~/emsdk`, or point `EMSDK` at it. Then:
+
+```sh
+./build-web.sh
+python3 -m http.server -d dist
+```
+
+and open <http://localhost:8000>.
+
+**On the desktop** (Linux, with CMake 3.25 or later, a C++20 compiler, and the
+X11 and OpenGL ES development packages):
+
+```sh
+cmake -S . -B build && cmake --build build --parallel
+./build/black_hole
+ctest --test-dir build --parallel 4
+```
+
+**On Vercel.** Import the repository and deploy, with no settings to change.
+`vercel.json` runs `vercel-build.sh`, which fetches the compiler and builds the
+site.
