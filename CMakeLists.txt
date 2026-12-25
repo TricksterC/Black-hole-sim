@@ -46,6 +46,7 @@ add_library(sim STATIC
   src/kerr.cpp
   src/light_paths.cpp
   src/renderer.cpp
+  src/ship.cpp
   src/window.cpp
   ${CMAKE_BINARY_DIR}/embedded.cpp)
 target_include_directories(sim PUBLIC src)
@@ -99,6 +100,9 @@ if(NOT EMSCRIPTEN)
   add_executable(light_path_test tests/light_path_test.cpp)
   target_link_libraries(light_path_test PRIVATE sim)
   add_test(NAME light_paths COMMAND light_path_test)
+  add_executable(ship_test tests/ship_test.cpp)
+  target_link_libraries(ship_test PRIVATE sim)
+  add_test(NAME ship_docking COMMAND ship_test)
   add_executable(scaler_test tests/scaler_test.cpp)
   target_link_libraries(scaler_test PRIVATE sim)
   add_test(NAME resolution_scaler COMMAND scaler_test)

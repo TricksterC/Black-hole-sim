@@ -22,6 +22,7 @@ struct Settings {
     float fovDegrees = 40.0f;     // across the shorter side of the view
     bool autoOrbit = false;
 
+    bool ship = true;             // the ring ship circling the hole
     bool lightPaths = false;      // show how light reaches the viewer
     bool horizontalFan = false;   // fan of view directions: across, not up
 

@@ -102,6 +102,10 @@ EMSCRIPTEN_KEEPALIVE void bh_set(const char* id, float value) {
     for (const Switch& n : switches) if (n.name == name) s.*n.member = value != 0;
     if (name == "quality") s.setQuality(Quality(std::clamp(int(value), 0, 3)));
     if (name == "lightPaths") app->setLightPaths(value != 0);
+    if (name == "ship") {
+        if (value == 0) app->stopDocking();
+        s.ship = value != 0;
+    }
     if (name == "horizontalFan") app->setFan(value != 0);
     if (name == "eyeAngle") app->setEye(value, app->eye.goalDistance());
     if (name == "eyeDistance") app->setEye(app->eye.goalInclinationDegrees(), value);
@@ -114,6 +118,8 @@ EMSCRIPTEN_KEEPALIVE float bh_get(const char* id) {
     for (const Switch& n : switches) if (n.name == name) return s.*n.member;
     if (name == "quality") return float(int(s.quality));
     if (name == "lightPaths") return s.lightPaths;
+    if (name == "ship") return s.ship;
+    if (name == "docking") return app->ship.playing();
     if (name == "horizontalFan") return s.horizontalFan;
     if (name == "eyeAngle") return app->eye.goalInclinationDegrees();
     if (name == "eyeDistance") return app->eye.goalDistance();
@@ -127,6 +133,8 @@ EMSCRIPTEN_KEEPALIVE void bh_look(bool strict) {
     else app->settings.setCinematic();
 }
 
+EMSCRIPTEN_KEEPALIVE void bh_docking() { app->playDocking(); }
+
 EMSCRIPTEN_KEEPALIVE void bh_view(float inclination, float distance) { app->view(inclination, distance); }
 
 EMSCRIPTEN_KEEPALIVE void bh_insets(float left, float top, float right, float bottom) {
@@ -134,9 +142,10 @@ EMSCRIPTEN_KEEPALIVE void bh_insets(float left, float top, float right, float bo
 }
 
 // What changes every frame, as numbers: fps, scale, then x, y, visible for the
-// eye and for the photon sphere.
+// eye and for the photon sphere, then the docking's phase (0 when it is not
+// playing) and the turns per minute of the ring and the lander.
 EMSCRIPTEN_KEEPALIVE const float* bh_overlay() {
-    static float out[8];
+    static float out[11];
     const Overlay& o = app->overlay;
     out[0] = o.framesPerSecond;
     out[1] = o.renderScale;
@@ -146,6 +155,9 @@ EMSCRIPTEN_KEEPALIVE const float* bh_overlay() {
         out[i++] = label.at.y;
         out[i++] = label.visible;
     }
+    out[i++] = float(int(app->ship.phase()));
+    out[i++] = app->ship.ringRpm();
+    out[i++] = app->ship.landerRpm();
     return out;
 }
 

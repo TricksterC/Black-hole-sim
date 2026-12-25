@@ -7,23 +7,31 @@ namespace {
 constexpr float kPoleMargin = 0.02f;  // radians kept from the spin axis
 }
 
+void OrbitCamera::carry(float radians) {
+    now_.azimuth += radians;
+    goal_.azimuth += radians;
+}
+
 void OrbitCamera::drag(glm::vec2 pixels, float viewHeight) {
+    rate_ = kQuick;
     const float scale = 3.0f / std::max(viewHeight, 1.0f);
     goal_.azimuth -= pixels.x * scale;
     goal_.inclination = std::clamp(goal_.inclination - pixels.y * scale, kPoleMargin, 3.14159265f - kPoleMargin);
 }
 
 void OrbitCamera::zoom(float factor) {
+    rate_ = kQuick;
     goal_.distance = std::clamp(goal_.distance * factor, kMinDistance, kMaxDistance);
 }
 
 void OrbitCamera::set(float inclinationDegrees, float distance) {
+    rate_ = kGlide;
     goal_.inclination = std::clamp(glm::radians(inclinationDegrees), kPoleMargin, 3.14159265f - kPoleMargin);
     goal_.distance = std::clamp(distance, kMinDistance, kMaxDistance);
 }
 
 void OrbitCamera::update(float seconds) {
-    const float k = 1 - std::exp(-10 * seconds);
+    const float k = 1 - std::exp(-rate_ * seconds);
     now_.azimuth += k * (goal_.azimuth - now_.azimuth);
     now_.inclination += k * (goal_.inclination - now_.inclination);
     now_.distance += k * (goal_.distance - now_.distance);

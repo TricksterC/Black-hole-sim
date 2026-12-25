@@ -32,6 +32,8 @@ constexpr const char* kUsage =
     "  --view INCLINATION DISTANCE degrees from the spin axis, GM/c^2\n"
     "  --strict                    physical Doppler contrast, no bloom\n"
     "  --light-paths               show how light reaches the viewer\n"
+    "  --docking SECONDS           start this far into the docking scene\n"
+    "  --no-ship                   leave the ship out\n"
     "  --time T                    simulated time to start at, GM/c^3\n"
     "  --screenshot FILE.ppm       save one image and exit\n"
     "  --benchmark FRAMES          time full-resolution frames and exit\n";
@@ -43,6 +45,7 @@ struct Start {
     Settings settings;
     float inclination = 80, distance = 28;
     double time = 40;
+    float docking = -1;  // seconds into the docking scene
 };
 
 Start parse(int argc, char** argv) {
@@ -64,6 +67,8 @@ Start parse(int argc, char** argv) {
         else if (arg == "--spin") o.settings.spin = std::clamp(number(), 0.0f, 0.998f);
         else if (arg == "--time") o.time = number();
         else if (arg == "--strict") o.settings.setStrict();
+        else if (arg == "--no-ship") o.settings.ship = false;
+        else if (arg == "--docking") o.docking = number();
         else if (arg == "--light-paths") o.settings.lightPaths = true;
         else throw std::runtime_error(kUsage);
     }
@@ -114,7 +119,12 @@ int run(int argc, char** argv) {
     app->time = start.time;
     app->camera.set(start.inclination, start.distance);
     app->setLightPaths(lightPaths);
+    if (start.docking >= 0) {
+        app->playDocking();
+        for (float t = 0; t < start.docking; t += 1 / 60.0f) app->advance(1 / 60.0f);
+    }
     app->settle(options.size);
+    app->renderer.shipMoving = !offscreen;
     if (offscreen) {
         if (options.benchmark > 0) benchmark(options);
         if (!options.screenshot.empty()) screenshot(options);
@@ -126,6 +136,7 @@ int run(int argc, char** argv) {
         if (action != GLFW_PRESS || ui->wantsKeyboard()) return;
         if (key == GLFW_KEY_H) ui->visible = !ui->visible;
         if (key == GLFW_KEY_L) app->setLightPaths(!app->settings.lightPaths);
+        if (key == GLFW_KEY_D) app->playDocking();
         if (key == GLFW_KEY_SPACE) app->settings.paused = !app->settings.paused;
         if (key == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(w, GLFW_TRUE);
     });
