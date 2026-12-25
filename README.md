@@ -103,6 +103,7 @@ hole with the mass of the Sun that is about 1.5 km.
 | `src/web.cpp`, `web/` | The web page and its sidebar |
 | `src/ui.cpp` | The desktop controls |
 | `tests/` | Checks against known results |
+| `third_party/` | One public-domain header, for writing PNG files |
 
 The tests compare the code with exact answers: the shadow's outline pixel by
 pixel, the orbits of light, how far light bends far from the hole, and the

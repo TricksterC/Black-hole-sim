@@ -21,11 +21,7 @@ if(NOT EMSCRIPTEN)
   # X11 only: it also runs under Wayland desktops and needs fewer build tools.
   set(GLFW_BUILD_WAYLAND OFF)
   FetchContent_Declare(glfw URL https://github.com/glfw/glfw/archive/refs/tags/3.4.tar.gz SYSTEM)
-  FetchContent_Declare(stb
-    URL https://raw.githubusercontent.com/nothings/stb/21866938dc8288aec83f31bb02e655a0d3847cd7/stb_image_write.h
-    URL_HASH SHA256=5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b
-    DOWNLOAD_NO_EXTRACT ON)
-  FetchContent_MakeAvailable(glfw stb)
+  FetchContent_MakeAvailable(glfw)
 endif()
 
 # Shaders, and the font of the desktop controls, are compiled into the binary.
@@ -90,7 +86,7 @@ else()
   target_compile_definitions(imgui PUBLIC IMGUI_IMPL_OPENGL_ES3)
   target_link_libraries(imgui PUBLIC glfw GLESv2)
   target_sources(black_hole PRIVATE src/ui.cpp src/png.cpp)
-  target_include_directories(black_hole SYSTEM PRIVATE ${stb_SOURCE_DIR})
+  target_include_directories(black_hole SYSTEM PRIVATE third_party)
   target_link_libraries(black_hole PRIVATE imgui)
 endif()
 
