@@ -27,7 +27,7 @@ float streaks(float r, float phi, float omega, float time) {
 }
 
 // Light from gas at radius r and share s of the way out, where a photon has
-// backward angular momentum lz. n is how dense the gas is, from 0 to 1.
+// backward angular momentum lz. n is how bright its streak is, from 0 to 1.
 vec3 gasGlow(float r, float s, float omega, float ut, float lz, float observed, float heat, float n) {
     // Redshift: photon energy at the camera over its energy in the gas frame.
     float gravity = observed / ut;
@@ -69,21 +69,23 @@ float gasHeight(float r) {
     return uThickness * r * (1.0 - 0.8 * sqrt(uDiskInner / max(r, uDiskInner)));
 }
 
-// Like streaks(), with depth, from a prepared noise texture.
-float clouds(float r, float phi, float z, float omega, float time) {
+// Like streaks(), with depth, from a prepared noise texture. Returns how dense
+// the gas is, and finer streaks of light and dark within it.
+vec2 clouds(float r, float phi, float z, float omega, float time) {
     const float period = 90.0;
-    float sum = 0.0;
+    vec2 sum = vec2(0.0);
     for (int k = 0; k < 2; ++k) {
         float t = time / period + 0.5 * float(k);
         float age = fract(t);
         float turned = phi - omega * (age - 0.5) * period;
         // Twisted, so that repeats of the texture do not line up.
-        vec3 q = vec3(turned * 2.0 / (2.0 * PI) + 0.37 * r, 0.23 * r, 0.25 * z);
+        vec3 q = vec3(turned * 2.0 / (2.0 * PI) + 0.37 * r, 0.23 * r, 0.11 * z);
         q += hash3(ivec3(int(mod(floor(t), 64.0)), k, 7), 5);
-        float n = 0.66 * texture(uNoise, q).r + 0.34 * texture(uNoise, q * vec3(2.0, 3.7, 3.1)).r;
+        float fine = mix(texture(uNoise, q * vec3(2.0, 4.3, 1.7)).r, texture(uNoise, q * vec3(3.0, 13.7, 5.3)).r, 0.38);
+        vec2 n = vec2(mix(texture(uNoise, q).r, fine, 0.42), fine);
         sum += (1.0 - abs(2.0 * age - 1.0)) * n;
     }
-    return clamp(0.5 + 2.1 * (sum - 0.5), 0.0, 1.0);  // blending evens it out; undo that
+    return clamp(0.5 + vec2(2.4, 3.2) * (sum - 0.5), 0.0, 1.0);  // blending evens it out; undo that
 }
 
 // Adds the gas along a short stretch of a ray, from x0 to x1 but no further
@@ -114,17 +116,17 @@ float crossGas(vec3 x0, vec3 x1, vec3 p0, vec3 p1, float delay0, float delay1, f
         if (r < uDiskInner || r > uDiskOuter || h * h > 1.0) continue;
         float omega = 1.0 / (pow(r, 1.5) + uSpin);
         float s = (r - uDiskInner) / (uDiskOuter - uDiskInner);
-        float n = clouds(r, atan(x.y, x.x), x.z, omega, uTime - mix(delay0, delay1, t));
+        vec2 n = clouds(r, atan(x.y, x.x), x.z, omega, uTime - mix(delay0, delay1, t));
         // Clouds get sparser with height, which gives the disk an uneven top.
-        float edge = 0.33 + 0.45 * h * h;
-        float density = smoothstep(edge, edge + 0.4, n) * gasFade(s, n);
+        float edge = 0.36 + 0.40 * h * h;
+        float density = smoothstep(edge, edge + 0.28, n.x) * gasFade(s, n.x);
         if (density <= 0.0) continue;
-        float alpha = 1.0 - exp(-2.6 * uDiskOpacity * density * gap / gasHeight(r));
+        float alpha = 1.0 - exp(-5.0 * uDiskOpacity * density * gap / gasHeight(r));
         vec3 p = mix(p0, p1, t);
         float lz = x.x * p.y - x.y * p.x;
         // Gas is hottest in the middle, where the heat is made.
         vec3 added = clear * alpha * gasGlow(r, s, omega, orbitClock(x, -uSpin, omega), lz, observed,
-                                             1.03 - 0.2 * h * h, n);
+                                             1.03 - 0.2 * h * h, n.y);
         light += added;
         clear *= 1.0 - alpha;
         float strength = dot(added, vec3(1.0));

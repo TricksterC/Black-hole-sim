@@ -52,7 +52,7 @@ void Target::resize(glm::ivec2 wanted) {
 
 Renderer::Renderer()
     : trace_({"common.glsl", "kerr.glsl", "sky.glsl", "disk.glsl", "ship.glsl", "trace.frag"}),
-      copy_({"copy.frag"}),
+      gather_({"gather.frag"}),
       down_({"bloom_down.frag"}),
       up_({"bloom_up.frag"}),
       composite_({"common.glsl", "composite.frag"}),
@@ -271,21 +271,32 @@ void Renderer::bloom() {
 }
 
 void Renderer::draw(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, float scale,
-                    float fresh) {
+                    float fresh, bool still) {
     // Low-discrepancy sub-pixel offsets (the R2 sequence).
     const unsigned n = frame_++ % 1024;
     const glm::vec2 jitter = fract(glm::vec2(0.7548777f, 0.5698403f) * float(n)) - 0.5f;
     const glm::ivec2 traced = max(glm::ivec2(glm::vec2(size) * scale), glm::ivec2(1));
+    // Very large screens get a somewhat smaller picture, to save memory and time.
+    const float most = std::min(1.0f, std::sqrt(2.4e6f / (float(size.x) * size.y)));
+    const glm::ivec2 whole = max(glm::ivec2(glm::vec2(size) * std::max(most, scale)), glm::ivec2(1));
+    // Stars are sized between a pixel of the frame and one of the picture.
+    const float ownStarSize = starSize;
+    starSize *= std::sqrt(float(traced.y) / whole.y);
     trace(s, camera, time, traced, Trace::Picture, jitter / glm::vec2(traced));
+    starSize = ownStarSize;
 
-    if (smooth_.size != traced) fresh = 1;
-    smooth_.resize(traced);
+    if (smooth_.size != whole) fresh = 1;
+    smooth_.resize(whole);
     glBindFramebuffer(GL_FRAMEBUFFER, smooth_.fbo);
+    glViewport(0, 0, whole.x, whole.y);
     glEnable(GL_BLEND);
-    glBlendColor(0, 0, 0, fresh);
-    glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
-    copy_.use();
-    bindTexture(copy_, "uSource", 0, scene_.texture);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    gather_.use();
+    glUniform2fv(gather_.uniform("uJitter"), 1, glm::value_ptr(jitter / glm::vec2(traced)));
+    glUniform2f(gather_.uniform("uSize"), float(whole.x), float(whole.y));
+    glUniform1f(gather_.uniform("uFresh"), fresh);
+    glUniform1f(gather_.uniform("uGather"), still && fresh < 1);
+    bindTexture(gather_, "uSource", 0, scene_.texture);
     drawFullscreen();
     glDisable(GL_BLEND);
     if (s.bloom > 0) bloom();

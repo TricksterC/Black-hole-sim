@@ -78,7 +78,7 @@ public:
 
     // Finishes all easing at once, for screenshots.
     void settle(glm::ivec2 size);
-    void draw(glm::ivec2 size, float scale, float fresh, float pixel);
+    void draw(glm::ivec2 size, float scale, float fresh, float pixel, bool still = false);
 
     Settings settings;
     OrbitCamera camera;

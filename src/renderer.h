@@ -31,8 +31,10 @@ public:
 
     // Draws to the window. The scene is traced at `scale` times `size`, and
     // blended with earlier frames to smooth edges: `fresh` is the new frame's
-    // share, where 1 discards the past.
-    void draw(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, float scale, float fresh);
+    // share, where 1 discards the past. When the view is `still`, a small
+    // `scale` loses little detail, since it is gathered over several frames.
+    void draw(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, float scale, float fresh,
+              bool still = false);
 
     // Where draw() puts the finished image: 0 is the window.
     GLuint output = 0;
@@ -72,7 +74,7 @@ private:
     GLuint starCells_ = 0, stars_ = 0, milkyWay_ = 0, noise_ = 0;
     float diskSpin_ = -1, diskOuter_ = -1;  // what disk_ was built for
     GLuint lineVao_ = 0, lineBuffer_ = 0;
-    Program trace_, copy_, down_, up_, composite_, lines_;
+    Program trace_, gather_, down_, up_, composite_, lines_;
     Target scene_, smooth_, single_;
     unsigned frame_ = 0;
     std::vector<Target> bloom_;

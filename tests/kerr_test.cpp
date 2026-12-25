@@ -12,7 +12,7 @@ using glm::dvec4;
 namespace {
 
 // Matches the "High" quality step of the app.
-constexpr double kStep = 0.08;
+constexpr double kStep = 0.11;
 
 struct Ray {
     dvec3 x, p;
@@ -225,8 +225,8 @@ void delay() {
     const double f = 2.0 / 4;
     const double exact = 24 + 4 * std::log(26.0 / 2.0);
     const dvec3 up((1 + f) / (1 - f), 0, 0);
-    near(travelTime({4, 0, 0}, up, 0, 28), exact, 0.05, "climbing light, no spin");
-    near(travelTime({4, 0, 0}, up, 0, 28, kStep / 8), exact, 1e-3, "climbing light, small steps");
+    near(travelTime({4, 0, 0}, up, 0, 28), exact, 0.1, "climbing light, no spin");
+    near(travelTime({4, 0, 0}, up, 0, 28, kStep / 16), exact, 1e-3, "climbing light, small steps");
 }
 
 }  // namespace

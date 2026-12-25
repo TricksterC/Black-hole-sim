@@ -66,14 +66,14 @@ For every frame:
 1. **Camera.** The CPU works out what an observer hovering at your position would see as straight ahead, up and right in curved space (`kerr.cpp`).
 2. **Trace.** For each pixel, the GPU follows its ray in small steps through the Kerr metric, Einstein's solution for a spinning mass (`kerr.glsl`, `trace.frag`).
 3. **Color.** Inside the disk, the ray gathers light from the gas it passes through, according to its temperature and motion (`disk.glsl`). Rays that escape pick up stars (`sky.glsl`).
-4. **Finish.** Frames are blended to smooth fine edges, then given a glow and film-like contrast (`renderer.cpp`).
+4. **Finish.** Each frame samples slightly different points, and these are gathered into one sharp picture, then given a glow and film-like contrast (`renderer.cpp`).
 
 Two choices do much of the work:
 
 - **Coordinates.** The usual ones for a spinning hole break down at its edge and above its poles. This project uses Kerr-Schild coordinates, which stay smooth in both places, so rays can fall in without glitches.
 - **One integrator, compiled twice.** `kerr.glsl` is valid as both GLSL and C++. The GPU draws with it, the light paths use it, and the tests check it.
 
-The resolution adjusts itself to keep the motion smooth on slower machines.
+The resolution adjusts itself to hold 45 to 60 frames a second, or about 40 on phones.
 
 ## Real or artistic?
 

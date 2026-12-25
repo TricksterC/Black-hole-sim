@@ -6,9 +6,10 @@
 
 #include "kerr.h"
 
-// Phones aim for 40 fps and start lower, where a full-size frame is costly.
+// Computers aim for 45 to 60 fps. Phones aim for 40 and start lower, where a
+// full-size frame is costly.
 App::App(GLFWwindow* window, bool touch)
-    : window_(window), scaler_(touch ? 0.5f : 0.75f, touch ? 1 / 40.0f : 1 / 60.0f), last_(glfwGetTime()) {
+    : window_(window), scaler_(touch ? 0.5f : 0.75f, touch ? 1 / 40.0f : 1 / 52.0f), last_(glfwGetTime()) {
     if (touch) settings.setQuality(Quality::Medium);
     // A callback, since a quick tap can start and end within one frame.
     glfwSetWindowUserPointer(window, this);
@@ -217,8 +218,8 @@ void App::settle(glm::ivec2 size) {
     ease(100);
 }
 
-void App::draw(glm::ivec2 size, float scale, float fresh, float pixel) {
-    renderer.draw(settings, camera, time, size, scale, fresh);
+void App::draw(glm::ivec2 size, float scale, float fresh, float pixel, bool still) {
+    renderer.draw(settings, camera, time, size, scale, fresh, still);
     overlay.eye.visible = overlay.photonSphere.visible = false;
     if (!settings.lightPaths) return;
 
@@ -328,7 +329,8 @@ bool App::frame(bool pointerOnPanel) {
     if (pick_ && !pick_->aside && (camera.moving() || easing)) pick_.reset();
     ease(dt);
     const float scale = settings.autoResolution ? scaler_.update(elapsed) : settings.renderScale;
-    draw(size, scale, camera.moving() || easing ? 0.6f : 0.18f, pixel_);
+    const bool still = !camera.moving() && !easing;
+    draw(size, scale, still ? 0.2f : 0.6f, pixel_, still);
     overlay.framesPerSecond = 1 / frameSeconds_;
     overlay.renderScale = scale;
     return true;
