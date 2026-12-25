@@ -1,0 +1,47 @@
+name: Build, test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install graphics headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgles-dev libegl-dev libgl1-mesa-dri xvfb
+      - run: cmake -S . -B build
+      - run: cmake --build build --parallel
+      # Xvfb and Mesa's software renderer stand in for a screen and a GPU.
+      - run: xvfb-run -a ctest --test-dir build --output-on-failure --parallel 4
+
+  web:
+    runs-on: ubuntu-24.04
+    needs: test
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 7.0.5
+          "$RUNNER_TEMP/emsdk/emsdk" activate 7.0.5
+          echo "EMSDK=$RUNNER_TEMP/emsdk" >> "$GITHUB_ENV"
+      - run: ./build-web.sh
+      - name: Deploy to Vercel
+        if: github.event_name == 'push' && env.VERCEL_TOKEN != ''
+        run: npx --yes vercel@69.10.0 deploy dist --prod --yes --token="$VERCEL_TOKEN"

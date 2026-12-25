@@ -73,6 +73,7 @@ if(EMSCRIPTEN)
     OUTPUT_NAME index SUFFIX .html
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/dist
     LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
+  configure_file(web/vercel.json ${CMAKE_SOURCE_DIR}/dist/vercel.json COPYONLY)
 else()
   # Desktop uses OpenGL ES 3 too, so the shaders are identical to the web ones.
   target_link_libraries(imgui PUBLIC glfw GLESv2)
