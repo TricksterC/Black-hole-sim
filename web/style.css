@@ -62,7 +62,7 @@ h2, summary { font-size: 14px; font-weight: 600; }
 section, details { border-top: 1px solid var(--line); }
 section { padding: 16px 0; display: grid; gap: 12px; }
 h1 + section { border-top: 0; padding-top: 0; }
-section > p, details > p, footer { color: var(--quiet); font-size: 13px; }
+section > p, details > p { color: var(--quiet); font-size: 13px; }
 section [data-needs], details [data-needs-off] { display: grid; gap: 12px; }
 
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -135,8 +135,6 @@ summary::after {
 }
 [open] > summary::after { margin-top: 4px; rotate: 225deg; }
 summary:hover::after { border-color: var(--ink); }
-footer { border-top: 1px solid var(--line); padding-top: 16px; }
-.touch { display: none; }
 
 /* Drawn over the view while light paths are on. */
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
@@ -196,8 +194,6 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; }
 body.bare #panel, body.bare #legend, body.bare #fall { display: none; }
 
 @media (pointer: coarse) {
-  .mouse { display: none; }
-  .touch { display: block; }
   input[type="range"] { height: 32px; }
   input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
   .row button, .choice label { padding-block: 9px; }
