@@ -81,11 +81,11 @@ The resolution adjusts itself to keep the motion smooth on slower machines.
 | --- | --- |
 | How light bends, and the shadow's shape | Streaks in the gas are random noise carried by the orbit |
 | Where the disk ends and how fast it orbits | The disk is much cooler than most real ones, so its color shows |
-| How disk temperature changes with distance | It has no thickness, and light's travel time is ignored |
+| How disk temperature changes with distance | It has no thickness |
+| Light's travel time: you see the far side of the disk later than the near side | The ship is far too big |
 | Color and brightness shifts of the disk | The default look softens those shifts and adds glow |
 
-**Strict physics** in the sidebar turns off the softening and the glow. The ship
-is far too big.
+**Strict physics** in the sidebar turns off the softening and the glow.
 
 The sky is the real one: 41,000 catalogued stars and NASA's map of the Milky Way,
 turned so our galaxy's center lies behind the hole in the opening view. Faint

@@ -22,6 +22,7 @@ double polarPhotonOrbit(double a);
 double radius(glm::dvec3 x, double a);
 void derivative(glm::dvec3 x, glm::dvec3 p, double a, glm::dvec3& dx, glm::dvec3& dp);
 void step(double a, double h, glm::dvec3& x, glm::dvec3& p);
+double clock(glm::dvec3 x, glm::dvec3 p, double a);  // dt/ds along the ray
 double stepSize(double r, double a, double stepScale);
 
 // Quantities that stay constant along a light ray, for unit energy.

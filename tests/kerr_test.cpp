@@ -1,4 +1,4 @@
-// Usage: kerr_test <formulas|conservation|capture|deflection|disk>
+// Usage: kerr_test <formulas|conservation|capture|deflection|disk|delay>
 #include "kerr.h"
 
 #include <cstring>
@@ -189,12 +189,45 @@ void disk() {
     near(peak, 1, 1e-2, "temperature peaks at 1");
 }
 
+// Travel time along a ray, added up the way trace.frag does.
+double travelTime(dvec3 x, dvec3 p, double a, double toRadius, double stepScale = kStep) {
+    const bool inwards = kerr::radius(x, a) > toRadius;
+    double time = 0, rate = kerr::clock(x, p, a);
+    for (int i = 0; i < 5000; ++i) {
+        const double r = kerr::radius(x, a);
+        if (inwards ? r <= toRadius : r >= toRadius) break;
+        double h = kerr::stepSize(r, a, stepScale);
+        // Land on the target; along the axis a radial ray keeps its speed.
+        dvec3 dx, dp;
+        kerr::derivative(x, p, a, dx, dp);
+        h = std::min(h, std::max(1e-6, std::abs(r - toRadius) / length(dx)));
+        kerr::step(a, h, x, p);
+        const double next = kerr::clock(x, p, a);
+        time += 0.5 * h * (rate + next);
+        rate = next;
+    }
+    return time;
+}
+
+void delay() {
+    // In these coordinates light falling along the axis covers one unit of
+    // length in one unit of time, with or without spin.
+    near(travelTime({0, 0, 28}, {0, 0, -1}, 0, 3), 25, 1e-3, "falling light, no spin");
+    near(travelTime({0, 0, 28}, {0, 0, -1}, -0.9, 3), 25, 1e-3, "falling light, spin 0.9");
+    // Climbing out takes longer by the Shapiro delay.
+    const double f = 2.0 / 4;
+    const double exact = 24 + 4 * std::log(26.0 / 2.0);
+    const dvec3 up((1 + f) / (1 - f), 0, 0);
+    near(travelTime({4, 0, 0}, up, 0, 28), exact, 0.05, "climbing light, no spin");
+    near(travelTime({4, 0, 0}, up, 0, 28, kStep / 8), exact, 1e-3, "climbing light, small steps");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     const struct { const char* name; void (*run)(); } tests[] = {
         {"formulas", formulas}, {"conservation", conservation}, {"capture", capture},
-        {"deflection", deflection}, {"disk", disk}};
+        {"deflection", deflection}, {"disk", disk}, {"delay", delay}};
     bool found = false;
     for (const auto& t : tests) {
         if (argc > 1 && std::strcmp(argv[1], t.name)) continue;

@@ -48,6 +48,8 @@ void derivative(glm::dvec3 x, glm::dvec3 p, double a, glm::dvec3& dx, glm::dvec3
 
 void step(double a, double h, glm::dvec3& x, glm::dvec3& p) { shared::kerrStep(a, h, x, p); }
 
+double clock(glm::dvec3 x, glm::dvec3 p, double a) { return shared::kerrClock(x, p, a); }
+
 double stepSize(double r, double a, double stepScale) {
     return shared::kerrStepSize(r, horizon(a), stepScale);
 }

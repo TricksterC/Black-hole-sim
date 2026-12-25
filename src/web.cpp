@@ -55,6 +55,7 @@ struct Switch {
 };
 constexpr Switch switches[] = {
     {"paused", &Settings::paused},
+    {"lightDelay", &Settings::lightDelay},
     {"autoOrbit", &Settings::autoOrbit},
     {"autoResolution", &Settings::autoResolution},
 };

@@ -184,6 +184,7 @@ void Ui::draw(App& app) {
             ImGui::SliderFloat("Opacity", &s.diskOpacity, 0, 1, "%.2f", clamp);
             ImGui::SliderFloat("Speed", &s.speed, 0, 30, "%.1f", clamp);
             ImGui::Checkbox("Pause", &s.paused);
+            ImGui::Checkbox("Light delay", &s.lightDelay);
         }
         if (ImGui::CollapsingHeader("Quality")) {
             int quality = int(s.quality);

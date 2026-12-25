@@ -20,6 +20,7 @@ uniform vec2 uJitter;    // sub-pixel shift in uv, for smoothing over frames
 uniform int uMaxSteps;
 uniform float uStepScale;
 uniform float uEscapeRadius;
+uniform float uDelay;     // 1 to show gas as it was when its light left, or 0
 
 // What to output; see Renderer::Trace.
 uniform int uMode;
@@ -40,6 +41,8 @@ void main() {
     bool escaped = false;
     vec3 light = vec3(0.0);
     float clear = 1.0;  // share of light not yet blocked by the disk
+    // Time the light has been under way, beyond a straight trip from the middle.
+    float age = -length(uCamera), clockRate = kerrClock(x, p, uTraceSpin);
     int crossings = 0;
     float source = 101.0, most = 0.0;  // for SOURCE; starts as the hole
     for (int i = 0; i < uMaxSteps; ++i) {
@@ -47,18 +50,22 @@ void main() {
         if (r < uHorizon) break;
         if (r > uEscapeRadius && dot(x, p) > 0.0) { escaped = true; break; }
         vec3 x0 = x, p0 = p;
-        kerrStep(uTraceSpin, kerrStepSize(r, uHorizon, uStepScale), x, p);
+        float h = kerrStepSize(r, uHorizon, uStepScale);
+        kerrStep(uTraceSpin, h, x, p);
         if (uMode == SHADOW) continue;
+        float age0 = age, before = clockRate;
+        clockRate = kerrClock(x, p, uTraceSpin);
+        age += 0.5 * h * (before + clockRate);
         vec3 hull;
         float ship = hitShip(x0, x, hull);
         if ((x0.z > 0.0) != (x.z > 0.0)) {
             float t = x0.z / (x0.z - x.z);
             vec3 at = mix(x0, x, t);
             if (t < ship) {
-                vec3 before = light;
-                crossDisk(at, mix(p0, p, t), observed, light, clear);
+                vec3 dark = light;
+                crossDisk(at, mix(p0, p, t), observed, uDelay * mix(age0, age, t), light, clear);
                 if (uMode == SOURCE && onDisk(at)) {
-                    float added = dot(light - before, vec3(0.2126, 0.7152, 0.0722));
+                    float added = dot(light - dark, vec3(0.2126, 0.7152, 0.0722));
                     if (added > most) { most = added; source = float(crossings); }
                     ++crossings;
                 }

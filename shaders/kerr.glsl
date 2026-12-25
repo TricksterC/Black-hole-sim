@@ -43,6 +43,16 @@ void kerrDerivative(vec3 x, vec3 p, real a, OUT(vec3) dx, OUT(vec3) dp) {
     dp = 0.5 * L * L * df + f * L * dlp;
 }
 
+// How fast coordinate time passes along the ray: dt/ds.
+real kerrClock(vec3 x, vec3 p, real a) {
+    real r = kerrRadius(x, a);
+    real r2 = r * r;
+    real A = r2 + a * a;
+    real f = 2.0 * r2 * r / (r2 * r2 + a * a * x.z * x.z);
+    real lp = ((r * x.x + a * x.y) * p.x + (r * x.y - a * x.x) * p.y) / A + x.z * p.z / r;
+    return 1.0 + f * (1.0 + lp);
+}
+
 // One fourth-order Runge-Kutta step of size h.
 void kerrStep(real a, real h, INOUT(vec3) x, INOUT(vec3) p) {
     vec3 x1; vec3 p1; vec3 x2; vec3 p2; vec3 x3; vec3 p3; vec3 x4; vec3 p4;

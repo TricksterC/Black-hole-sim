@@ -69,7 +69,7 @@ function fold(folded) {
 // differ from the defaults, and where the viewer is. Quality is left out,
 // since it suits the device rather than the view.
 const sharable = ['spin', 'cinematic', 'bloom', 'exposure', 'stars', 'diskOuter', 'diskKelvin',
-  'diskBrightness', 'diskOpacity', 'speed', 'paused', 'autoOrbit'];
+  'diskBrightness', 'diskOpacity', 'speed', 'lightDelay', 'paused', 'autoOrbit'];
 let defaults;
 const round = (value) => String(Number(value.toFixed(4)));
 

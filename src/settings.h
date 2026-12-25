@@ -12,6 +12,7 @@ struct Settings {
     float diskOpacity = 0.95f;
     float speed = 8.0f;           // simulated GM/c^3 per second
     bool paused = false;
+    bool lightDelay = true;       // show gas as it was when its light left
 
     float cinematic = 0.5f;       // softens Doppler contrast; 0 is physical
     float bloom = 0.5f;

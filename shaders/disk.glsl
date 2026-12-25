@@ -8,15 +8,15 @@ uniform float uDiskKelvin;
 uniform float uDiskBrightness;
 uniform float uDiskOpacity;
 uniform float uCinematic;  // 0: true Doppler contrast, 1: none
-uniform float uTime;       // in units of GM/c^3
+uniform float uTime;       // in units of GM/c^3, for light arriving now
 
 // Turbulent streaks carried around by the gas. Inner gas laps outer gas, which
 // would wind the pattern up without limit, so two copies are faded in turn.
-float streaks(float r, float phi, float omega) {
+float streaks(float r, float phi, float omega, float time) {
     const float period = 90.0;
     float sum = 0.0;
     for (int k = 0; k < 2; ++k) {
-        float t = uTime / period + 0.5 * float(k);
+        float t = time / period + 0.5 * float(k);
         float age = fract(t);
         float turned = phi - omega * (age - 0.5) * period;
         vec3 q = vec3(2.2 * cos(turned), 2.2 * sin(turned), 1.7 * r);
@@ -32,8 +32,9 @@ bool onDisk(vec3 x) {
 }
 
 // Adds the disk's light where a ray crosses the plane at x with backward
-// momentum p. `observed` is the photon's energy at the camera.
-void crossDisk(vec3 x, vec3 p, float observed, inout vec3 light, inout float clear) {
+// momentum p. `observed` is the photon's energy at the camera, and `delay` how
+// long its light took to arrive.
+void crossDisk(vec3 x, vec3 p, float observed, float delay, inout vec3 light, inout float clear) {
     float r = sqrt(max(dot(x.xy, x.xy) - uSpin * uSpin, 0.0));
     if (r < uDiskInner || r > uDiskOuter) return;
 
@@ -49,7 +50,7 @@ void crossDisk(vec3 x, vec3 p, float observed, inout vec3 light, inout float cle
     float s = (r - uDiskInner) / (uDiskOuter - uDiskInner);
     float temperature = texture(uDiskTemperature, vec2(sqrt(s), 0.5)).r * g;
 
-    float n = streaks(r, atan(x.y, x.x), omega);
+    float n = streaks(r, atan(x.y, x.x), omega, uTime - delay);
     float density = smoothstep(0.22, 0.62, n) * (1.0 - smoothstep(0.55, 1.0, s + 0.35 * (n - 0.5)));
     density *= smoothstep(0.0, 0.03, s);
     float alpha = clamp(uDiskOpacity * density, 0.0, 1.0);
