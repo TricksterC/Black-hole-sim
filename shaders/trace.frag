@@ -29,11 +29,19 @@ void main() {
     vec3 p = start.xyz * observed;
 
     bool escaped = false;
+    vec3 light = vec3(0.0);
+    float clear = 1.0;  // share of light not yet blocked by the disk
     for (int i = 0; i < uMaxSteps; ++i) {
         float r = kerrRadius(x, uTraceSpin);
         if (r < uHorizon) break;
         if (r > uEscapeRadius && dot(x, p) > 0.0) { escaped = true; break; }
+        vec3 x0 = x, p0 = p;
         kerrStep(uTraceSpin, kerrStepSize(r, uHorizon, uStepScale), x, p);
+        if (!uShadowOnly && (x0.z > 0.0) != (x.z > 0.0)) {
+            float t = x0.z / (x0.z - x.z);
+            crossDisk(mix(x0, x, t), mix(p0, p, t), observed, light, clear);
+            if (clear < 0.005) break;
+        }
     }
 
     vec3 out_x, unused;
@@ -42,7 +50,6 @@ void main() {
     float footprint = length(fwidth(dir)) * 0.7;
 
     if (uShadowOnly) { color = vec4(vec3(escaped ? 1.0 : 0.0), 1.0); return; }
-    vec3 light = vec3(0.0);
-    if (escaped) light += sky(dir, footprint) * pow(observed, 4.0);
+    if (escaped) light += clear * sky(dir, footprint) * pow(observed, 4.0);
     color = vec4(light, 1.0);
 }

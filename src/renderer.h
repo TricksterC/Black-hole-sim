@@ -19,17 +19,22 @@ public:
     Renderer();
 
     // Draws to the bound window. The scene is traced at `scale` times `size`.
-    void draw(const Settings& s, const OrbitCamera& camera, glm::ivec2 size, float scale);
+    void draw(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, float scale);
 
     // Traces into an offscreen image; with shadowOnly, white marks escape.
-    void trace(const Settings& s, const OrbitCamera& camera, glm::ivec2 size, bool shadowOnly = false);
+    void trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, bool shadowOnly = false);
     std::vector<glm::vec4> readTrace() const;
 
     // Field of view as tangents of the half angles.
     static glm::vec2 tanFov(const Settings& s, glm::ivec2 size);
 
 private:
-    GLuint vao_ = 0, blackbody_ = 0;
-    Program trace_, composite_;
+    void updateDisk(const Settings& s);
+    void bloom();
+
+    GLuint vao_ = 0, blackbody_ = 0, disk_ = 0;
+    float diskSpin_ = -1, diskOuter_ = -1;  // what disk_ was built for
+    Program trace_, down_, up_, composite_;
     Target scene_;
+    std::vector<Target> bloom_;
 };

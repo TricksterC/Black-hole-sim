@@ -46,12 +46,24 @@ void Target::resize(glm::ivec2 wanted) {
 }
 
 Renderer::Renderer()
-    : trace_({"common.glsl", "kerr.glsl", "sky.glsl", "trace.frag"}),
+    : trace_({"common.glsl", "kerr.glsl", "sky.glsl", "disk.glsl", "trace.frag"}),
+      down_({"bloom_down.frag"}),
+      up_({"bloom_up.frag"}),
       composite_({"common.glsl", "composite.frag"}) {
     glGenVertexArrays(1, &vao_);
     const auto table = blackbodyTable(256);
     blackbody_ = makeTexture(GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, GLsizei(table.size()), 1, 0, GL_RGB, GL_FLOAT, table.data());
+    disk_ = makeTexture(GL_LINEAR);
+}
+
+void Renderer::updateDisk(const Settings& s) {
+    if (s.spin == diskSpin_ && s.diskOuter == diskOuter_) return;
+    diskSpin_ = s.spin;
+    diskOuter_ = s.diskOuter;
+    const auto table = kerr::diskTemperature(s.spin, s.diskOuter, 512);
+    glBindTexture(GL_TEXTURE_2D, disk_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, GLsizei(table.size()), 1, 0, GL_RED, GL_FLOAT, table.data());
 }
 
 glm::vec2 Renderer::tanFov(const Settings& s, glm::ivec2 size) {
@@ -59,7 +71,8 @@ glm::vec2 Renderer::tanFov(const Settings& s, glm::ivec2 size) {
     return t * glm::vec2(size) / float(std::max(1, std::min(size.x, size.y)));
 }
 
-void Renderer::trace(const Settings& s, const OrbitCamera& camera, glm::ivec2 size, bool shadowOnly) {
+void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, bool shadowOnly) {
+    updateDisk(s);
     scene_.resize(size);
     glBindFramebuffer(GL_FRAMEBUFFER, scene_.fbo);
     glViewport(0, 0, size.x, size.y);
@@ -85,9 +98,19 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, glm::ivec2 si
     real("uEscapeRadius", std::max(100.0, 1.5 * camera.distance()));
     real("uPixelAngle", 2 * tangent.y / size.y);
     real("uStarBrightness", s.starBrightness);
+    real("uSpin", s.spin);
+    real("uDiskInner", kerr::isco(s.spin));
+    real("uDiskOuter", s.diskOuter);
+    real("uDiskKelvin", s.diskKelvin);
+    real("uDiskBrightness", s.diskBrightness);
+    real("uDiskOpacity", s.diskOpacity);
+    real("uCinematic", s.cinematic);
+    // Wrap where the pattern repeats (64 periods of 90) to keep precision.
+    real("uTime", std::fmod(time, 64 * 90.0));
     glUniform1i(trace_.uniform("uMaxSteps"), s.maxSteps);
     glUniform1i(trace_.uniform("uShadowOnly"), shadowOnly);
     bindTexture(trace_, "uBlackbody", 0, blackbody_);
+    bindTexture(trace_, "uDiskTemperature", 1, disk_);
     drawFullscreen();
 }
 
@@ -98,13 +121,50 @@ std::vector<glm::vec4> Renderer::readTrace() const {
     return pixels;
 }
 
-void Renderer::draw(const Settings& s, const OrbitCamera& camera, glm::ivec2 size, float scale) {
-    trace(s, camera, max(glm::ivec2(glm::vec2(size) * scale), glm::ivec2(1)));
+void Renderer::bloom() {
+    // Shrink the scene step by step, then add the levels back up.
+    constexpr int levels = 6;
+    bloom_.resize(levels);
+    const Target* source = &scene_;
+    down_.use();
+    for (int i = 0; i < levels; ++i) {
+        Target& level = bloom_[i];
+        level.resize(max(source->size / 2, glm::ivec2(1)));
+        glBindFramebuffer(GL_FRAMEBUFFER, level.fbo);
+        glViewport(0, 0, level.size.x, level.size.y);
+        glUniform2f(down_.uniform("uTexel"), 1.0f / source->size.x, 1.0f / source->size.y);
+        glUniform1i(down_.uniform("uFirst"), i == 0);
+        bindTexture(down_, "uSource", 0, source->texture);
+        drawFullscreen();
+        source = &level;
+    }
+    up_.use();
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    for (int i = levels - 1; i > 0; --i) {
+        const Target& small = bloom_[i];
+        const Target& large = bloom_[i - 1];
+        glBindFramebuffer(GL_FRAMEBUFFER, large.fbo);
+        glViewport(0, 0, large.size.x, large.size.y);
+        glUniform2f(up_.uniform("uTexel"), 1.0f / small.size.x, 1.0f / small.size.y);
+        bindTexture(up_, "uSource", 0, small.texture);
+        drawFullscreen();
+    }
+    glDisable(GL_BLEND);
+}
+
+void Renderer::draw(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, float scale) {
+    trace(s, camera, time, max(glm::ivec2(glm::vec2(size) * scale), glm::ivec2(1)));
+    if (s.bloom > 0) bloom();
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, size.x, size.y);
     composite_.use();
     glUniform1f(composite_.uniform("uExposure"), s.exposure);
+    glUniform1f(composite_.uniform("uBloomStrength"), 0.12f * s.bloom);
+    glUniform1f(composite_.uniform("uVignette"), s.vignette);
+    glUniform1f(composite_.uniform("uAspect"), float(size.x) / float(size.y));
     bindTexture(composite_, "uScene", 0, scene_.texture);
+    bindTexture(composite_, "uBloom", 1, s.bloom > 0 ? bloom_[0].texture : scene_.texture);
     drawFullscreen();
 }

@@ -3,6 +3,16 @@
 // Everything the user can adjust.
 struct Settings {
     float spin = 0.9f;
+
+    float diskOuter = 20.0f;      // in GM/c^2
+    float diskKelvin = 6500.0f;   // hottest gas; real disks peak far higher
+    float diskBrightness = 2.0f;
+    float diskOpacity = 0.95f;
+    float speed = 8.0f;           // simulated GM/c^3 per second
+
+    float cinematic = 0.5f;       // softens Doppler contrast; 0 is physical
+    float bloom = 0.5f;
+    float vignette = 0.35f;
     float exposure = 1.0f;
     float starBrightness = 1.0f;
     float fovDegrees = 40.0f;  // across the shorter side of the view

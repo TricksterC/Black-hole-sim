@@ -27,6 +27,7 @@ struct App {
     Settings settings;
     glm::dvec2 cursor{0};
     double last = 0;
+    double time = 40;  // simulated
 
     void frame() {
         glfwPollEvents();
@@ -41,14 +42,15 @@ struct App {
         if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT)) camera.drag(at - cursor, float(windowSize.y));
         cursor = at;
         camera.update(dt);
-        if (size.x > 0 && size.y > 0) renderer->draw(settings, camera, size, 1);
+        time += double(dt) * settings.speed;
+        if (size.x > 0 && size.y > 0) renderer->draw(settings, camera, time, size, 1);
         glfwSwapBuffers(window);
     }
 };
 
 App app;
 
-// --screenshot out.ppm [--size W H] [--view inclination distance] [--spin a]
+// --screenshot out.ppm [--size W H] [--view inclination distance] [--spin a] [--strict]
 struct Options {
     std::string screenshot;
     glm::ivec2 size{1280, 720};
@@ -69,13 +71,14 @@ Options parse(int argc, char** argv) {
             app.camera.set(inclination, float(std::atof(value(i))));
         }
         else if (arg == "--spin") app.settings.spin = float(std::atof(value(i)));
+        else if (arg == "--strict") app.settings.cinematic = app.settings.bloom = app.settings.vignette = 0;
         else throw std::runtime_error("Unknown option " + arg);
     }
     return o;
 }
 
 void screenshot(const Options& o) {
-    app.renderer->draw(app.settings, app.camera, o.size, 1);
+    app.renderer->draw(app.settings, app.camera, app.time, o.size, 1);
     std::string rgba(size_t(o.size.x) * o.size.y * 4, '\0');
     glReadPixels(0, 0, o.size.x, o.size.y, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
     std::ofstream file(o.screenshot, std::ios::binary);
