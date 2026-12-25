@@ -20,8 +20,6 @@ uniform vec2 uJitter;    // sub-pixel shift in uv, for smoothing over frames
 uniform int uMaxSteps;
 uniform float uStepScale;
 uniform float uEscapeRadius;
-uniform float uFresh;       // share of this frame when blended with earlier ones
-uniform float uShipFresh;   // the same where the ships move
 uniform bool uShadowOnly;  // white where light escapes, for the render test
 
 void main() {
@@ -35,7 +33,6 @@ void main() {
     bool escaped = false;
     vec3 light = vec3(0.0);
     float clear = 1.0;  // share of light not yet blocked by the disk
-    float shipNear = 0.0;
     for (int i = 0; i < uMaxSteps; ++i) {
         float r = kerrRadius(x, uTraceSpin);
         if (r < uHorizon) break;
@@ -43,10 +40,8 @@ void main() {
         vec3 x0 = x, p0 = p;
         kerrStep(uTraceSpin, kerrStepSize(r, uHorizon, uStepScale), x, p);
         if (uShadowOnly) continue;
-        float ship = 2.0;
-        vec3 hull, exhaust = vec3(0.0);
-        if (uShip) ship = hitShip(x0, x, hull, exhaust, shipNear);
-        light += clear * exhaust;
+        vec3 hull;
+        float ship = hitShip(x0, x, hull);
         if ((x0.z > 0.0) != (x.z > 0.0)) {
             float t = x0.z / (x0.z - x.z);
             if (t < ship) crossDisk(mix(x0, x, t), mix(p0, p, t), observed, light, clear);
@@ -65,5 +60,5 @@ void main() {
 
     if (uShadowOnly) { color = vec4(vec3(escaped ? 1.0 : 0.0), 1.0); return; }
     if (escaped) light += clear * sky(dir, footprint) * pow(observed, 4.0);
-    color = vec4(light, mix(uFresh, max(uFresh, uShipFresh), shipNear));
+    color = vec4(light, 1.0);
 }

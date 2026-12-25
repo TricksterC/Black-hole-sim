@@ -106,27 +106,8 @@ void Renderer::drawLines(const std::vector<LineVertex>& vertices, float clock, f
     glBindVertexArray(vao_);
 }
 
-void Renderer::setShip(double time) {
-    glUniform1i(trace_.uniform("uShip"), ship != nullptr);
-    if (!ship) return;
-    auto real = [&](const char* name, double v) { glUniform1f(trace_.uniform(name), float(v)); };
-    auto turn = [&](const char* name, float angle) { glUniform2f(trace_.uniform(name), std::cos(angle), std::sin(angle)); };
-    const glm::vec3 position = ship->position();
-    const glm::mat3 axes = ship->axes();
-    glUniform3fv(trace_.uniform("uShipPosition"), 1, glm::value_ptr(position));
-    glUniformMatrix3fv(trace_.uniform("uShipAxes"), 1, GL_FALSE, glm::value_ptr(axes));
-    turn("uRingTurn", ship->ringAngle());
-    turn("uLanderTurn", ship->landerAngle());
-    real("uShipScale", ShipScene::kScale);
-    real("uLanderAt", ship->landerAt());
-    real("uJets", ship->jets());
-    real("uEngine", ship->engine());
-    real("uBlink", std::fmod(time, 12.0) < 1.5 ? 1 : 0);
-    real("uShipFresh", shipMoving ? 0.85 : 0);
-}
-
 void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, bool shadowOnly,
-                     glm::vec2 jitterPixels, float fresh) {
+                     glm::vec2 jitterPixels) {
     updateDisk(s);
     scene_.resize(size);
     glBindFramebuffer(GL_FRAMEBUFFER, scene_.fbo);
@@ -167,8 +148,6 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     real("uTime", std::fmod(time, 64 * 90.0));
     glUniform1i(trace_.uniform("uMaxSteps"), s.maxSteps);
     glUniform1i(trace_.uniform("uShadowOnly"), shadowOnly);
-    real("uFresh", fresh);
-    setShip(time);
     bindTexture(trace_, "uBlackbody", 0, blackbody_);
     bindTexture(trace_, "uDiskTemperature", 1, disk_);
     drawFullscreen();
@@ -219,12 +198,14 @@ void Renderer::draw(const Settings& s, const OrbitCamera& camera, double time, g
     const unsigned n = frame_++ % 1024;
     const glm::vec2 jitter = fract(glm::vec2(0.7548777f, 0.5698403f) * float(n)) - 0.5f;
     const glm::ivec2 traced = max(glm::ivec2(glm::vec2(size) * scale), glm::ivec2(1));
+    trace(s, camera, time, traced, false, jitter);
+
     if (smooth_.size != traced) fresh = 1;
-    trace(s, camera, time, traced, false, jitter, fresh);
     smooth_.resize(traced);
     glBindFramebuffer(GL_FRAMEBUFFER, smooth_.fbo);
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);  // alpha is each pixel's fresh share
+    glBlendColor(0, 0, 0, fresh);
+    glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
     copy_.use();
     bindTexture(copy_, "uSource", 0, scene_.texture);
     drawFullscreen();

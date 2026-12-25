@@ -108,16 +108,6 @@ void Ui::draw(App& app) {
         if (ImGui::Button("Close")) app.view(76, 11);
         ImGui::Checkbox("Orbit slowly", &s.autoOrbit);
 
-        if (ImGui::CollapsingHeader("Ship", ImGuiTreeNodeFlags_DefaultOpen)) {
-            bool on = s.ship;
-            if (ImGui::Checkbox("Show the ship", &on)) {
-                if (!on) app.stopDocking();
-                s.ship = on;
-            }
-            if (ImGui::Button(app.ship.playing() ? "Leave docking" : "Play the docking")) app.playDocking();
-            if (app.ship.playing())
-                ImGui::Text("Ring %.0f rpm   Lander %.0f rpm", app.ship.ringRpm(), app.ship.landerRpm());
-        }
         if (ImGui::CollapsingHeader("Light paths", ImGuiTreeNodeFlags_DefaultOpen)) {
             bool on = s.lightPaths;
             if (ImGui::Checkbox("Show how light reaches you", &on)) app.setLightPaths(on);

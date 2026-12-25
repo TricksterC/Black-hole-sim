@@ -35,9 +35,6 @@ public:
     void setLightPaths(bool on);
     void setEye(float inclinationDegrees, float distance);
     void setFan(bool horizontal);
-    // Follows the ship while it acts out a docking; again to leave early.
-    void playDocking();
-    void stopDocking();
     void zoom(float factor) { camera.zoom(factor); }
     void setPinching(bool on) { pinching_ = on; }
     // Share of the window that panels cover: left, top, right, bottom.
@@ -52,10 +49,7 @@ public:
     OrbitCamera eye;  // where the light paths end
     Overlay overlay;
     Renderer renderer;
-    ShipScene ship;
     double time = 40;  // simulated, in GM/c^3
-
-    void advance(float seconds);  // moves the simulation, not the view's easing
 
 private:
     void handleMouse(float viewHeight, bool pointerOnPanel);
@@ -67,7 +61,6 @@ private:
     ResolutionScaler scaler_;
     glm::vec4 insets_{0};
     glm::vec2 shift_{0};
-    glm::vec2 viewBefore_{80, 28};  // to return to after the docking
     glm::vec3 framed_{0};  // view that frameLightPaths chose
     glm::vec2 size_{1280, 720};
     glm::dvec2 cursor_{0};

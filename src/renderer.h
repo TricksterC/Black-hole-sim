@@ -6,7 +6,6 @@
 #include "gl_util.h"
 #include "light_paths.h"
 #include "settings.h"
-#include "ship.h"
 
 // Half-float color texture with a framebuffer to draw into it.
 struct Target {
@@ -37,19 +36,16 @@ public:
 
     // Traces into an offscreen image; with shadowOnly, white marks escape.
     void trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, bool shadowOnly = false,
-               glm::vec2 jitterPixels = glm::vec2(0), float fresh = 1);
+               glm::vec2 jitterPixels = glm::vec2(0));
     std::vector<glm::vec4> readTrace() const;
 
     // Adds light-path lines on top of the window.
     void drawLines(const std::vector<LineVertex>& vertices, float clock, float pixel);
 
     Framing framing;
-    const ShipScene* ship = nullptr;  // drawn when set
-    bool shipMoving = true;           // keep it sharp rather than smooth
     float dim = 1;  // scene brightness behind the light paths
 
 private:
-    void setShip(double time);
     void updateDisk(const Settings& s);
     void bloom();
 

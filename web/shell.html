@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="An interactive spinning black hole, traced ray by ray in your browser.">
 <meta name="theme-color" content="#000000">
-<title>Spinning black hole</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='11' fill='black' stroke='%23eda04d' stroke-width='4'/></svg>">
+<title>Black hole</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,7 +15,6 @@
   <symbol id="i-rays" viewBox="0 0 24 24"><path d="M3 5c8 0 10 5 18 7M3 19c8 0 10-5 18-7M3 12h18"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
-  <symbol id="i-ship" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.8"/><path d="M12 4v6.2M12 13.8V20M4 12h6.2M13.8 12H20"/></symbol>
 </svg>
 
 <canvas id="canvas" aria-label="Interactive view of a spinning black hole" tabindex="0"></canvas>
@@ -34,24 +33,15 @@
   <span class="dark">Leads into the hole, so you see black</span>
 </div>
 
-<div id="docking" hidden>
-  <p role="status"></p>
-  <dl>
-    <div><dt>Ring</dt><dd></dd></div>
-    <div><dt>Lander</dt><dd></dd></div>
-  </dl>
-</div>
-
 <aside id="panel" aria-label="Controls" hidden>
   <nav id="rail" aria-label="Quick controls">
     <button type="button" id="fold" aria-controls="controls" aria-expanded="true"><svg><use href="#i-panel"/></svg></button>
     <button type="button" data-toggle="lightPaths" title="Light paths (L)" aria-label="Light paths"><svg><use href="#i-rays"/></svg></button>
-    <button type="button" data-docking title="Play the docking (D)" aria-label="Play the docking"><svg><use href="#i-ship"/></svg></button>
-    <button type="button" data-toggle="paused" title="Pause (Space)" aria-label="Pause"><svg class="when-off"><use href="#i-pause"/></svg><svg class="when-on"><use href="#i-play"/></svg></button>
+    <button type="button" data-toggle="paused" title="Pause the gas (Space)" aria-label="Pause the gas"><svg class="when-off"><use href="#i-pause"/></svg><svg class="when-on"><use href="#i-play"/></svg></button>
   </nav>
 
   <div id="controls">
-    <h1>Spinning black hole</h1>
+    <h1>Black hole</h1>
 
     <section>
       <label class="slider big"><span>Spin</span><output></output>
@@ -70,12 +60,6 @@
         <button type="button" data-view="76 11">Close</button>
       </div>
       <label class="switch"><span>Orbit slowly</span><input type="checkbox" role="switch" data-set="autoOrbit"></label>
-    </section>
-
-    <section>
-      <label class="switch title"><h2>Ship</h2><input type="checkbox" role="switch" data-set="ship"></label>
-      <p>A ring ship circles the hole. Its spin has run wild, and a small lander has to match it to dock.</p>
-      <div class="row"><button type="button" data-docking>Play the docking</button></div>
     </section>
 
     <section>

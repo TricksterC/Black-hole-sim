@@ -20,7 +20,7 @@ GLFWwindow* openWindow(int width, int height, bool visible) {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
     glfwWindowHint(GLFW_VISIBLE, visible);
     glfwWindowHint(GLFW_SCALE_FRAMEBUFFER, GLFW_TRUE);
-    GLFWwindow* window = glfwCreateWindow(width, height, "Spinning black hole", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(width, height, "Black hole", nullptr, nullptr);
     if (!window) return nullptr;
     glfwMakeContextCurrent(window);
 #ifdef __EMSCRIPTEN__

@@ -7,11 +7,6 @@ namespace {
 constexpr float kPoleMargin = 0.02f;  // radians kept from the spin axis
 }
 
-void OrbitCamera::carry(float radians) {
-    now_.azimuth += radians;
-    goal_.azimuth += radians;
-}
-
 void OrbitCamera::drag(glm::vec2 pixels, float viewHeight) {
     rate_ = kQuick;
     const float scale = 3.0f / std::max(viewHeight, 1.0f);

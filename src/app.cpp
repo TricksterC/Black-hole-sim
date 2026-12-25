@@ -24,14 +24,12 @@ void App::handleMouse(float viewHeight, bool pointerOnPanel) {
 }
 
 void App::view(float inclinationDegrees, float distance) {
-    if (ship.playing()) ship.stop();
     if (settings.lightPaths) setEye(inclinationDegrees, distance);
     else camera.set(inclinationDegrees, distance);
 }
 
 void App::setLightPaths(bool on) {
     if (on == settings.lightPaths) return;
-    if (on) stopDocking();
     settings.lightPaths = on;
     if (on) {
         // Leave the eye where the user was looking from, and step aside.
@@ -44,39 +42,6 @@ void App::setLightPaths(bool on) {
         camera.setAzimuth(eye.goalAzimuth());
         shift_ = {0, 0};
     }
-}
-
-void App::playDocking() {
-    if (ship.playing()) return stopDocking();
-    setLightPaths(false);
-    settings.ship = true;
-    settings.paused = false;
-    viewBefore_ = {camera.goalInclinationDegrees(), camera.goalDistance()};
-    ship.start();
-    // Just behind and above the ship, which then sits off to one side of the
-    // hole. Turn there the short way round.
-    // Narrow windows stand further back and closer in line, to fit the lander.
-    const glm::vec2 open = size_ * glm::vec2(1 - insets_.x - insets_.z, 1 - insets_.y - insets_.w);
-    const bool narrow = open.x < 1.2f * open.y;
-    const float behind = float(ship.azimuth()) - (narrow ? 0.0f : 0.075f), turn = 6.2831853f;
-    camera.setAzimuth(behind + turn * std::round((camera.goalAzimuth() - behind) / turn));
-    camera.set(float(ShipScene::kInclinationDegrees) - 3.2f, float(ShipScene::kOrbit) + (narrow ? 7.0f : 5.2f));
-}
-
-void App::stopDocking() {
-    if (!ship.playing()) return;
-    ship.stop();
-    camera.set(viewBefore_.x, viewBefore_.y);
-}
-
-void App::advance(float seconds) {
-    if (settings.paused) return;
-    const bool followed = ship.playing();
-    const double azimuth = ship.azimuth(), simulated = double(seconds) * settings.speed;
-    time += simulated;
-    ship.update(seconds, simulated, settings.spin);
-    if (followed) camera.carry(float(ship.azimuth() - azimuth));
-    if (followed && !ship.playing()) camera.set(viewBefore_.x, viewBefore_.y);
 }
 
 void App::setEye(float inclinationDegrees, float distance) {
@@ -135,7 +100,6 @@ void App::settle(glm::ivec2 size) {
 }
 
 void App::draw(glm::ivec2 size, float scale, float fresh, float pixel) {
-    renderer.ship = settings.ship ? &ship : nullptr;
     renderer.draw(settings, camera, time, size, scale, fresh);
     overlay.eye.visible = overlay.photonSphere.visible = false;
     if (!settings.lightPaths) return;
@@ -180,12 +144,12 @@ void App::frame(bool pointerOnPanel) {
     handleMouse(float(windowSize.y), pointerOnPanel);
     if (settings.autoOrbit && !dragging_) camera.rotate(0.06f * dt);
     camera.update(dt);
-    advance(dt);
+    if (!settings.paused) time += double(dt) * settings.speed;
 
     const bool easing = length(insets_ - renderer.framing.insets) + length(shift_ - renderer.framing.shift) > 1e-3f;
     ease(dt);
     const float scale = settings.autoResolution ? scaler_.update(elapsed) : settings.renderScale;
-    draw(size, scale, camera.moving() || easing || ship.playing() ? 0.6f : 0.18f, float(size.y) / float(windowSize.y));
+    draw(size, scale, camera.moving() || easing ? 0.6f : 0.18f, float(size.y) / float(windowSize.y));
     overlay.framesPerSecond = 1 / frameSeconds_;
     overlay.renderScale = scale;
 }

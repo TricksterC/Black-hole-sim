@@ -1,16 +1,11 @@
-# Spinning black hole
+# Black hole
 
 An interactive Kerr (spinning) black hole in C++. Every pixel follows a light
 ray backwards through curved spacetime on the GPU, in real time. It runs as a
 desktop app and, compiled to WebAssembly, in the browser.
 
-Drag to orbit, scroll or pinch to zoom. Space pauses the gas, D plays the docking,
-L shows light paths, H hides the controls, and on the web C folds the sidebar.
-
-**The ship** is a homage to the docking scene in *Interstellar*, with its own
-design. Press D and a ring ship tumbles out of control while a small lander
-matches its spin to dock. Both are traced along the same bent light as the rest,
-so you can see the ship lensed when it passes behind the hole.
+Drag to orbit, scroll or pinch to zoom. Space pauses the gas, L shows light
+paths, H hides the controls, and on the web C folds the sidebar.
 
 **Light paths** steps the camera aside and leaves "You" where you were looking
 from. Lines show how light reaches that eye: blue from the sky, gold from the
@@ -59,14 +54,13 @@ Artistic or simplified:
 - The disk is flat, its streaks are procedural noise carried by the orbits, and it is far cooler than most real ones, so its color is visible.
 - Light travel time across the disk is ignored, as are color shifts of the stars.
 - The sky is invented.
-- The ships are far too large, and their own motion does not shift their color. Their orbit is lifted above the disk, which would need engines.
+- A tiny ring ship, a nod to *Interstellar*, hangs above the disk. It is far too large and holds still, which would need engines.
 
 ## Layout
 
 - `shaders/kerr.glsl`: the light-path integrator, compiled as both GLSL and C++ so the tests check the code the GPU runs.
 - `shaders/`: tracer, disk, sky, bloom and final color.
 - `src/kerr.cpp`: exact formulas, camera frame and disk temperatures.
-- `src/ship.cpp`: the ship's orbit and the docking; `shaders/ship.glsl` draws it.
 - `src/light_paths.cpp`: the light-path overlay.
 - `src/`: renderer, camera, controls and automatic resolution.
 - `web/`: the web page and its sidebar; the desktop app uses Dear ImGui instead.

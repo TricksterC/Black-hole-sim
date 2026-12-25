@@ -150,23 +150,12 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; }
 #legend .disk::before { border-color: var(--disk); }
 #legend .dark::before { border-color: var(--dark); border-top-style: dashed; }
 
-#docking {
-  position: fixed; z-index: 1; top: 22px; left: calc(50% + var(--covered, 0px) / 2); translate: -50% 0;
-  text-align: center; pointer-events: none; text-shadow: 0 0 10px #000, 0 0 3px #000;
-  transition: left 0.28s cubic-bezier(0.3, 0, 0.1, 1);
-}
-#docking p { font-size: 18px; font-weight: 600; white-space: nowrap; }
-#docking dl { display: flex; justify-content: center; gap: 28px; margin-top: 4px; }
-#docking dl div { display: flex; gap: 8px; align-items: baseline; }
-#docking dd { min-width: 4.2em; text-align: left; }
-#docking.matched dd { color: var(--glow); }
-
 #message {
   position: fixed; inset: 0; z-index: 3; display: grid; place-content: center; padding: 2rem;
   font-size: 16px; text-align: center; pointer-events: none;
 }
 #message p { max-width: 34rem; white-space: pre-line; }
-body.bare #panel, body.bare #legend, body.bare #docking { display: none; }
+body.bare #panel, body.bare #legend { display: none; }
 
 @media (pointer: coarse) {
   .mouse { display: none; }

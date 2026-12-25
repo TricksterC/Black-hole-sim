@@ -83,11 +83,6 @@ function start() {
       refresh();
     });
   }
-  const dock = () => {
-    Module.ccall('bh_docking', null, [], []);
-    refresh();
-  };
-  for (const button of $$('[data-docking]')) button.addEventListener('click', dock);
   $('#fold').addEventListener('click', () => fold(!panel.classList.contains('folded')));
 
   // The app's window layer listens on the document and swallows keys, which
@@ -100,7 +95,6 @@ function start() {
       document.body.classList.toggle('bare');
       place();
     } else if (key === 'c') fold(!panel.classList.contains('folded'));
-    else if (key === 'd') dock();
     else if (key === 'l') toggle('lightPaths');
     else if (key === ' ' && !e.target.closest('button, input, summary')) {
       e.preventDefault();
@@ -116,33 +110,11 @@ function start() {
   message.hidden = true;
 }
 
-// Captions for ShipScene::Phase in src/ship.h, whose first entry is not playing.
-const phases = ['', 'The ring is spinning out of control', 'Match its spin', 'Closing in',
-  'Docked. Now slow it down', 'Burn, and get clear'];
-let phase = 0;
-function showDocking(now, ring, lander) {
-  const box = $('#docking');
-  if (now !== phase) {
-    phase = now;
-    box.hidden = now === 0;
-    if (now) box.firstElementChild.textContent = phases[now];
-    for (const button of $$('[data-docking]')) button.setAttribute('aria-pressed', now !== 0);
-    $('.row [data-docking]').textContent = now ? 'Leave the docking' : 'Play the docking';
-    refresh();
-  }
-  if (!now) return;
-  const [a, b] = box.querySelectorAll('dd');
-  a.textContent = `${ring.toFixed(0)} rpm`;
-  b.textContent = `${lander.toFixed(0)} rpm`;
-  box.classList.toggle('matched', now >= 3);
-}
-
 const labels = [$('#label-eye'), $('#label-sphere')];
 let frames = 0;
 function onFrame() {
   const at = Module.ccall('bh_overlay', 'number', [], []) >> 2;
-  const values = Module.HEAPF32.subarray(at, at + 11);
-  showDocking(values[8], values[9], values[10]);
+  const values = Module.HEAPF32.subarray(at, at + 8);
   labels.forEach((label, i) => {
     const [x, y, visible] = values.subarray(2 + 3 * i, 5 + 3 * i);
     label.style.visibility = visible ? 'visible' : 'hidden';

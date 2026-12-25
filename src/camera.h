@@ -9,7 +9,6 @@ public:
     void drag(glm::vec2 pixels, float viewHeight);
     void zoom(float factor);  // < 1 moves closer
     void rotate(float radians) { goal_.azimuth += radians; }
-    void carry(float radians);  // turns at once, to follow something
     void set(float inclinationDegrees, float distance);
     void setAzimuth(float radians) { goal_.azimuth = radians; }
     void update(float seconds);
