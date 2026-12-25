@@ -8,3 +8,8 @@ if ! command -v emcmake >/dev/null; then
 fi
 emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release
 cmake --build build-web --parallel
+
+# Name the files by their content, so browsers never mix old and new ones.
+cd dist
+version=$(cat index.js index.wasm style.css ui.js | sha256sum | cut -c1-10)
+sed -i -E "s/(index\.js|style\.css|ui\.js)(\?v=[0-9a-f]+)?/\1?v=$version/g" index.html

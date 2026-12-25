@@ -216,6 +216,7 @@ void App::startFall() {
     pick_.reset();
     setLightPaths(false);
     fall_.emplace();
+    settings.paused = false;
     // Start clear of the gas, which would hide the way in.
     const float inclination = camera.goalInclinationDegrees();
     const float clear = glm::degrees(std::asin(1.3f * settings.diskThickness + 0.02f));

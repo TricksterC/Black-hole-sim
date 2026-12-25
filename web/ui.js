@@ -9,6 +9,7 @@ const message = $('#message');
 const panel = $('#panel');
 const phone = matchMedia('(max-width: 640px)');
 const root = document.documentElement;
+const version = new URL(document.currentScript.src).search;  // see build-web.sh
 
 const set = (id, value) => Module.ccall('bh_set', null, ['string', 'number'], [id, value]);
 const get = (id) => Module.ccall('bh_get', 'number', ['string'], [id]);
@@ -310,6 +311,7 @@ function graphicsProblem() {
 
 var Module = {
   canvas,
+  locateFile: (file) => file + version,
   ready: start,
   onFrame,
   onPicture,
