@@ -10,9 +10,10 @@
 class Program {
 public:
     Program() = default;
-    // Compiles fullscreen.vert with the given fragment files joined in order.
+    // Compiles the vertex file with the given fragment files joined in order.
     // Throws std::runtime_error with the driver's log on failure.
-    explicit Program(std::initializer_list<std::string_view> fragmentFiles);
+    explicit Program(std::initializer_list<std::string_view> fragmentFiles,
+                     std::string_view vertexFile = "fullscreen.vert");
     ~Program();
     Program(Program&& other) noexcept;
     Program& operator=(Program&& other) noexcept;

@@ -7,50 +7,132 @@
 <meta name="theme-color" content="#000000">
 <title>Spinning black hole</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='11' fill='black' stroke='%23eda04d' stroke-width='4'/></svg>">
-<style>
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
-  canvas { display: block; outline: none; touch-action: none; }
-  #message {
-    position: fixed; inset: 0; display: grid; place-content: center; padding: 2rem;
-    color: #cfc8c0; font: 16px/1.5 system-ui, sans-serif; text-align: center; pointer-events: none;
-  }
-  #message p { margin: 0; max-width: 34rem; white-space: pre-line; }
-  #message[hidden] { display: none; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg hidden>
+  <symbol id="i-panel" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM10 5v14"/></symbol>
+  <symbol id="i-rays" viewBox="0 0 24 24"><path d="M3 5c8 0 10 5 18 7M3 19c8 0 10-5 18-7M3 12h18"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+</svg>
+
 <canvas id="canvas" aria-label="Interactive view of a spinning black hole" tabindex="0"></canvas>
+
+<div id="labels" aria-hidden="true">
+  <div id="label-sphere">Photon sphere</div>
+  <div id="label-eye">
+    <span>You</span>
+    <svg viewBox="0 0 32 18"><path d="M1 9q15-16 30 0q-15 16-30 0z"/><circle cx="16" cy="9" r="4.5"/></svg>
+  </div>
+</div>
+
+<div id="legend" hidden>
+  <span class="sky">Light from the sky</span>
+  <span class="disk">Light from the disk</span>
+  <span class="dark">Leads into the hole, so you see black</span>
+</div>
+
+<aside id="panel" aria-label="Controls" hidden>
+  <nav id="rail" aria-label="Quick controls">
+    <button type="button" id="fold" aria-controls="controls" aria-expanded="true"><svg><use href="#i-panel"/></svg></button>
+    <button type="button" data-toggle="lightPaths" title="Light paths (L)" aria-label="Light paths"><svg><use href="#i-rays"/></svg></button>
+    <button type="button" data-toggle="paused" title="Pause the gas (Space)" aria-label="Pause the gas"><svg class="when-off"><use href="#i-pause"/></svg><svg class="when-on"><use href="#i-play"/></svg></button>
+  </nav>
+
+  <div id="controls">
+    <h1>Spinning black hole</h1>
+
+    <section>
+      <label class="slider big"><span>Spin</span><output></output>
+        <input type="range" data-set="spin" min="0" max="0.998" step="0.002" data-digits="3"></label>
+      <dl>
+        <div><dt>Horizon</dt><dd id="horizon"></dd></div>
+        <div><dt>Disk inner edge</dt><dd id="isco"></dd></div>
+      </dl>
+    </section>
+
+    <section>
+      <h2>View</h2>
+      <div class="row">
+        <button type="button" data-view="82 28">Edge-on</button>
+        <button type="button" data-view="25 36">From above</button>
+        <button type="button" data-view="76 11">Close</button>
+      </div>
+      <label class="switch"><span>Orbit slowly</span><input type="checkbox" role="switch" data-set="autoOrbit"></label>
+    </section>
+
+    <section>
+      <label class="switch title"><h2>Light paths</h2><input type="checkbox" role="switch" data-set="lightPaths"></label>
+      <p>Step out of your own eyes and see how light bends on its way to you.</p>
+      <div data-needs="lightPaths">
+        <div class="choice" role="radiogroup" aria-label="Directions shown">
+          <label><input type="radio" name="fan" data-set="horizontalFan" value="0">Up and down</label>
+          <label><input type="radio" name="fan" data-set="horizontalFan" value="1">Side to side</label>
+        </div>
+        <label class="slider"><span>Eye angle</span><output></output>
+          <input type="range" data-set="eyeAngle" min="5" max="175" step="1" data-unit="&deg;"></label>
+        <label class="slider"><span>Eye distance</span><output></output>
+          <input type="range" data-set="eyeDistance" min="8" max="60" step="0.5" data-digits="1"></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Look</h2>
+      <div class="row">
+        <button type="button" data-look="0">Cinematic</button>
+        <button type="button" data-look="1">Strict physics</button>
+      </div>
+      <label class="slider"><span>Soften Doppler</span><output></output>
+        <input type="range" data-set="cinematic" min="0" max="1" step="0.01" data-digits="2"></label>
+      <label class="slider"><span>Bloom</span><output></output>
+        <input type="range" data-set="bloom" min="0" max="2" step="0.01" data-digits="2"></label>
+      <label class="slider"><span>Exposure</span><output></output>
+        <input type="range" data-set="exposure" min="0.1" max="4" step="0.01" data-digits="2"></label>
+      <label class="slider"><span>Stars</span><output></output>
+        <input type="range" data-set="stars" min="0" max="3" step="0.01" data-digits="2"></label>
+    </section>
+
+    <details>
+      <summary>Disk</summary>
+      <label class="slider"><span>Outer edge</span><output></output>
+        <input type="range" data-set="diskOuter" min="10" max="40" step="0.5" data-digits="1"></label>
+      <label class="slider"><span>Peak temperature</span><output></output>
+        <input type="range" data-set="diskKelvin" min="2500" max="20000" step="100" data-unit=" K"></label>
+      <label class="slider"><span>Brightness</span><output></output>
+        <input type="range" data-set="diskBrightness" min="0" max="8" step="0.05" data-digits="2"></label>
+      <label class="slider"><span>Opacity</span><output></output>
+        <input type="range" data-set="diskOpacity" min="0" max="1" step="0.01" data-digits="2"></label>
+      <label class="slider"><span>Speed</span><output></output>
+        <input type="range" data-set="speed" min="0" max="30" step="0.5" data-digits="1"></label>
+    </details>
+
+    <details>
+      <summary>Quality</summary>
+      <div class="choice" role="radiogroup" aria-label="Ray steps">
+        <label><input type="radio" name="quality" data-set="quality" value="0">Low</label>
+        <label><input type="radio" name="quality" data-set="quality" value="1">Medium</label>
+        <label><input type="radio" name="quality" data-set="quality" value="2">High</label>
+        <label><input type="radio" name="quality" data-set="quality" value="3">Ultra</label>
+      </div>
+      <label class="switch"><span>Automatic resolution</span><input type="checkbox" role="switch" data-set="autoResolution"></label>
+      <div data-needs-off="autoResolution">
+        <label class="slider"><span>Resolution</span><output></output>
+          <input type="range" data-set="renderScale" min="0.25" max="1.5" step="0.05" data-digits="2" data-unit="&times;"></label>
+      </div>
+      <p id="speedometer"></p>
+    </details>
+
+    <footer>
+      <p class="mouse">Drag to orbit, scroll to zoom.<br>H hides everything.</p>
+      <p class="touch">Drag to orbit, pinch to zoom.</p>
+    </footer>
+  </div>
+</aside>
+
 <div id="message" role="status"><p>Loading&hellip;</p></div>
-<noscript><style>#message { display: none }</style><p style="color:#cfc8c0">This page needs JavaScript.</p></noscript>
-<script>
-  const message = document.getElementById('message');
-  const canvas = document.getElementById('canvas');
-
-  function graphicsProblem() {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    if (!gl) return 'This page needs WebGL2, which this browser does not offer.\nTry an up-to-date browser, or turn on hardware acceleration in its settings.';
-    const ok = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
-    return ok ? '' : 'This device\'s graphics cannot draw the high-range colors this page needs.';
-  }
-
-  var Module = {
-    canvas,
-    ready() { message.hidden = true; },
-    showError(text) {
-      message.firstElementChild.textContent = text;
-      message.hidden = false;
-      canvas.style.visibility = 'hidden';
-    },
-    onAbort() { Module.showError('Something went wrong. Reload the page to try again.'); },
-  };
-  const problem = graphicsProblem();
-  if (problem) {
-    Module.noInitialRun = true;
-    Module.showError(problem);
-  }
-  canvas.addEventListener('webglcontextlost', () =>
-    Module.showError('The graphics driver was reset. Reload the page to continue.'));
-</script>
+<noscript><style>#message { display: none }</style><p>This page needs JavaScript.</p></noscript>
+<script src="ui.js"></script>
 {{{ SCRIPT }}}
 </body>
 </html>

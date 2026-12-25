@@ -4,7 +4,13 @@ An interactive Kerr (spinning) black hole in C++. Every pixel follows a light
 ray backwards through curved spacetime on the GPU, in real time. It runs as a
 desktop app and, compiled to WebAssembly, in the browser.
 
-Drag to orbit, scroll or pinch to zoom, Space pauses the gas, H hides the panel.
+Drag to orbit, scroll or pinch to zoom. Space pauses the gas, L shows light
+paths, H hides the controls, and on the web C folds the sidebar.
+
+**Light paths** steps the camera aside and leaves "You" where you were looking
+from. Lines show how light reaches that eye: blue from the sky, gold from the
+disk, and dashed red for directions that lead into the hole, which look black.
+They come from the same integrator that draws the picture.
 
 ## Build
 
@@ -54,5 +60,7 @@ Artistic or simplified:
 - `shaders/kerr.glsl`: the light-path integrator, compiled as both GLSL and C++ so the tests check the code the GPU runs.
 - `shaders/`: tracer, disk, sky, bloom and final color.
 - `src/kerr.cpp`: exact formulas, camera frame and disk temperatures.
+- `src/light_paths.cpp`: the light-path overlay.
 - `src/`: renderer, camera, controls and automatic resolution.
+- `web/`: the web page and its sidebar; the desktop app uses Dear ImGui instead.
 - `tests/`: physics checks, and a pixel comparison of the drawn shadow with the exact one.

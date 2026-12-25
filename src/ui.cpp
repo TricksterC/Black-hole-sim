@@ -12,16 +12,13 @@
 #include "kerr.h"
 #include "window.h"
 
-Ui::Ui(GLFWwindow* window, bool touch) : touch_(touch) {
+Ui::Ui(GLFWwindow* window) {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
 
-    float scale = touch ? 1.2f : 1.0f;
-#ifndef __EMSCRIPTEN__
-    float unused;
+    float scale, unused;
     glfwGetWindowContentScale(window, &scale, &unused);
-#endif
     const std::string_view font = embeddedFile("Roboto-Medium.ttf");
     ImFontConfig config;
     config.FontDataOwnedByAtlas = false;
@@ -32,7 +29,7 @@ Ui::Ui(GLFWwindow* window, bool touch) : touch_(touch) {
     style.FrameRounding = style.GrabRounding = 4;
     style.WindowBorderSize = 0;
     style.WindowPadding = {14, 12};
-    style.FramePadding = {8, touch ? 7.0f : 4.0f};
+    style.FramePadding = {8, 4};
     style.ItemSpacing = {8, 7};
     style.GrabMinSize = 12;
     style.ScaleAllSizes(scale);
@@ -61,16 +58,41 @@ Ui::Ui(GLFWwindow* window, bool touch) : touch_(touch) {
 bool Ui::wantsMouse() const { return visible && ImGui::GetIO().WantCaptureMouse; }
 bool Ui::wantsKeyboard() const { return visible && ImGui::GetIO().WantTextInput; }
 
-void Ui::draw(Settings& s, OrbitCamera& camera, float framesPerSecond, float renderScale) {
+namespace {
+
+void drawLabels(const Overlay& overlay, ImVec2 screen) {
+    ImDrawList* list = ImGui::GetBackgroundDrawList();
+    auto text = [&](const Overlay::Label& label, const char* words, float below) {
+        if (!label.visible) return ImVec2(0, 0);
+        const ImVec2 at(label.at.x * screen.x, label.at.y * screen.y);
+        const ImVec2 size = ImGui::CalcTextSize(words);
+        list->AddText({at.x - size.x / 2, at.y + below * size.y}, IM_COL32(220, 226, 235, 255), words);
+        return at;
+    };
+    text(overlay.photonSphere, "Photon sphere", 0.3f);
+    if (overlay.eye.visible) {
+        const ImVec2 at = text(overlay.eye, "You", -1.9f);
+        const float r = ImGui::GetFontSize() * 0.45f;
+        const ImU32 blue = IM_COL32(160, 205, 255, 255);
+        list->AddEllipse(at, {r * 1.9f, r}, blue, 0, 0, 2);
+        list->AddCircleFilled(at, r * 0.5f, blue);
+    }
+}
+
+}  // namespace
+
+void Ui::draw(App& app) {
     if (!visible) return;
+    Settings& s = app.settings;
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     const float em = ImGui::GetFontSize();
+    drawLabels(app.overlay, screen);
     ImGui::SetNextWindowPos({em * 0.8f, em * 0.8f}, ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowCollapsed(touch_ || screen.x < 600, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowCollapsed(screen.x < 600, ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSizeConstraints({0, 0}, {screen.x, std::max(100.0f, screen.y - 1.6f * em)});
     if (ImGui::Begin("Black hole", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::PushItemWidth(em * 11);
@@ -79,13 +101,31 @@ void Ui::draw(Settings& s, OrbitCamera& camera, float framesPerSecond, float ren
         ImGui::SliderFloat("Spin", &s.spin, 0, 0.998f, "%.3f", clamp);
         ImGui::TextDisabled("Horizon %.2f   Disk inner edge %.2f GM/c\xc2\xb2", kerr::horizon(s.spin), kerr::isco(s.spin));
 
-        if (ImGui::Button("Edge-on")) camera.set(82, 28);
+        if (ImGui::Button("Edge-on")) app.view(82, 28);
         ImGui::SameLine();
-        if (ImGui::Button("From above")) camera.set(25, 36);
+        if (ImGui::Button("From above")) app.view(25, 36);
         ImGui::SameLine();
-        if (ImGui::Button("Close")) camera.set(76, 11);
+        if (ImGui::Button("Close")) app.view(76, 11);
         ImGui::Checkbox("Orbit slowly", &s.autoOrbit);
 
+        if (ImGui::CollapsingHeader("Light paths", ImGuiTreeNodeFlags_DefaultOpen)) {
+            bool on = s.lightPaths;
+            if (ImGui::Checkbox("Show how light reaches you", &on)) app.setLightPaths(on);
+            if (on) {
+                int fan = s.horizontalFan;
+                bool changed = ImGui::RadioButton("Up and down", &fan, 0);
+                ImGui::SameLine();
+                changed |= ImGui::RadioButton("Side to side", &fan, 1);
+                if (changed) app.setFan(fan == 1);
+                float inclination = app.eye.goalInclinationDegrees(), distance = app.eye.goalDistance();
+                changed = ImGui::SliderFloat("Eye angle", &inclination, 2, 178, "%.0f deg", clamp);
+                changed |= ImGui::SliderFloat("Eye distance", &distance, 8, 60, "%.0f", clamp);
+                if (changed) app.setEye(inclination, distance);
+                ImGui::TextColored({0.55f, 0.76f, 1, 1}, "Light from the sky");
+                ImGui::TextColored({1, 0.72f, 0.34f, 1}, "Light from the disk");
+                ImGui::TextColored({0.98f, 0.42f, 0.36f, 1}, "Leads into the hole: no light, so dark");
+            }
+        }
         if (ImGui::CollapsingHeader("Look", ImGuiTreeNodeFlags_DefaultOpen)) {
             if (ImGui::Button("Strict physics")) s.setStrict();
             ImGui::SameLine();
@@ -110,8 +150,8 @@ void Ui::draw(Settings& s, OrbitCamera& camera, float framesPerSecond, float ren
             if (!s.autoResolution) ImGui::SliderFloat("Resolution", &s.renderScale, 0.25f, 1.5f, "%.2fx", clamp);
         }
         ImGui::Separator();
-        ImGui::TextDisabled("%.0f fps at %.0f%% resolution", framesPerSecond, renderScale * 100);
-        ImGui::TextDisabled(touch_ ? "Drag to orbit, pinch to zoom" : "Drag to orbit, scroll to zoom, H hides this");
+        ImGui::TextDisabled("%.0f fps at %.0f%% resolution", app.overlay.framesPerSecond, app.overlay.renderScale * 100);
+        ImGui::TextDisabled("Drag to orbit, scroll to zoom, H hides this");
         ImGui::PopItemWidth();
     }
     ImGui::End();

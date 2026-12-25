@@ -15,6 +15,7 @@ uniform vec4 uRight;
 uniform vec4 uUp;
 uniform vec4 uForward;
 uniform vec2 uTanFov;
+uniform vec2 uCenter;    // where the hole sits on screen
 uniform vec2 uJitter;    // sub-pixel shift in uv, for smoothing over frames
 uniform int uMaxSteps;
 uniform float uStepScale;
@@ -22,7 +23,7 @@ uniform float uEscapeRadius;
 uniform bool uShadowOnly;  // white where light escapes, for the render test
 
 void main() {
-    vec3 d = normalize(vec3(((uv + uJitter) * 2.0 - 1.0) * uTanFov, 1.0));
+    vec3 d = normalize(vec3(((uv + uJitter) * 2.0 - 1.0 - uCenter) * uTanFov, 1.0));
     vec4 start = uObserver + d.x * uRight + d.y * uUp + d.z * uForward;
     // Photon energy here per unit energy far away: gravitational blueshift.
     float observed = -1.0 / start.w;

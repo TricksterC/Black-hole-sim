@@ -24,9 +24,12 @@ if(NOT EMSCRIPTEN)
   FetchContent_MakeAvailable(glfw)
 endif()
 
-# Shaders and the font are compiled into the binary.
+# Shaders, and the font of the desktop controls, are compiled into the binary.
 file(GLOB SHADERS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/*)
-set(EMBED_FILES ${SHADERS} ${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf)
+set(EMBED_FILES ${SHADERS})
+if(NOT EMSCRIPTEN)
+  list(APPEND EMBED_FILES ${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf)
+endif()
 string(REPLACE ";" "|" EMBED_ARG "${EMBED_FILES}")
 add_custom_command(
   OUTPUT ${CMAKE_BINARY_DIR}/embedded.cpp
@@ -35,27 +38,18 @@ add_custom_command(
   DEPENDS ${EMBED_FILES} ${CMAKE_SOURCE_DIR}/cmake/embed.cmake
   VERBATIM)
 
-add_library(imgui STATIC
-  ${imgui_SOURCE_DIR}/imgui.cpp
-  ${imgui_SOURCE_DIR}/imgui_draw.cpp
-  ${imgui_SOURCE_DIR}/imgui_tables.cpp
-  ${imgui_SOURCE_DIR}/imgui_widgets.cpp
-  ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
-  ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
-target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
-target_compile_definitions(imgui PUBLIC IMGUI_IMPL_OPENGL_ES3)
-
 add_library(sim STATIC
+  src/app.cpp
   src/blackbody.cpp
   src/camera.cpp
   src/gl_util.cpp
   src/kerr.cpp
+  src/light_paths.cpp
   src/renderer.cpp
-  src/ui.cpp
   src/window.cpp
   ${CMAKE_BINARY_DIR}/embedded.cpp)
 target_include_directories(sim PUBLIC src)
-target_link_libraries(sim PUBLIC glm::glm imgui)
+target_link_libraries(sim PUBLIC glm::glm)
 target_compile_options(sim PRIVATE -Wall -Wextra)
 
 add_executable(black_hole src/main.cpp)
@@ -63,20 +57,36 @@ target_link_libraries(black_hole PRIVATE sim)
 target_compile_options(black_hole PRIVATE -Wall -Wextra)
 
 if(EMSCRIPTEN)
-  # PUBLIC on imgui, which everything else links to.
-  target_compile_options(imgui PUBLIC --use-port=contrib.glfw3 -fwasm-exceptions)
-  target_link_options(imgui PUBLIC --use-port=contrib.glfw3 -fwasm-exceptions)
+  # The web page has HTML controls; see web/.
+  target_sources(black_hole PRIVATE src/web.cpp)
+  target_compile_options(sim PUBLIC --use-port=contrib.glfw3 -fwasm-exceptions)
+  target_link_options(sim PUBLIC --use-port=contrib.glfw3 -fwasm-exceptions)
   target_link_options(black_hole PRIVATE
     -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sALLOW_MEMORY_GROWTH=1
-    -sENVIRONMENT=web --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html)
+    -sENVIRONMENT=web -sEXPORTED_RUNTIME_METHODS=ccall,HEAPF32 --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html)
   set_target_properties(black_hole PROPERTIES
     OUTPUT_NAME index SUFFIX .html
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/dist
     LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
-  configure_file(web/vercel.json ${CMAKE_SOURCE_DIR}/dist/vercel.json COPYONLY)
+  foreach(file vercel.json style.css ui.js)
+    configure_file(web/${file} ${CMAKE_SOURCE_DIR}/dist/${file} COPYONLY)
+  endforeach()
 else()
   # Desktop uses OpenGL ES 3 too, so the shaders are identical to the web ones.
+  target_link_libraries(sim PUBLIC glfw GLESv2)
+
+  add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+  target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+  target_compile_definitions(imgui PUBLIC IMGUI_IMPL_OPENGL_ES3)
   target_link_libraries(imgui PUBLIC glfw GLESv2)
+  target_sources(black_hole PRIVATE src/ui.cpp)
+  target_link_libraries(black_hole PRIVATE imgui)
 endif()
 
 if(NOT EMSCRIPTEN)
@@ -86,6 +96,9 @@ if(NOT EMSCRIPTEN)
   foreach(name formulas conservation capture deflection disk)
     add_test(NAME kerr_${name} COMMAND kerr_test ${name})
   endforeach()
+  add_executable(light_path_test tests/light_path_test.cpp)
+  target_link_libraries(light_path_test PRIVATE sim)
+  add_test(NAME light_paths COMMAND light_path_test)
   add_executable(scaler_test tests/scaler_test.cpp)
   target_link_libraries(scaler_test PRIVATE sim)
   add_test(NAME resolution_scaler COMMAND scaler_test)

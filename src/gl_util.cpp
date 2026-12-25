@@ -31,7 +31,7 @@ std::string load(std::string_view name) {
 
 }  // namespace
 
-Program::Program(std::initializer_list<std::string_view> fragmentFiles) {
+Program::Program(std::initializer_list<std::string_view> fragmentFiles, std::string_view vertexFile) {
     const std::string header =
         "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n";
     std::string fragment = header, label;
@@ -39,7 +39,7 @@ Program::Program(std::initializer_list<std::string_view> fragmentFiles) {
         fragment += load(name) + "\n";
         label += (label.empty() ? "" : " + ") + std::string(name);
     }
-    GLuint vs = compile(GL_VERTEX_SHADER, header + load("fullscreen.vert"), "fullscreen.vert");
+    GLuint vs = compile(GL_VERTEX_SHADER, header + load(vertexFile), std::string(vertexFile));
     GLuint fs = compile(GL_FRAGMENT_SHADER, fragment, label);
     id_ = glCreateProgram();
     glAttachShader(id_, vs);

@@ -51,6 +51,8 @@ void formulas() {
     near(kerr::isco(-1), 9, 1e-9, "isco, retrograde maximal");
     near(kerr::photonOrbit(0), 3, 1e-12, "photon orbit, no spin");
     near(kerr::photonOrbit(-1), 4, 1e-9, "photon orbit, retrograde maximal");
+    near(kerr::polarPhotonOrbit(0), 3, 1e-9, "polar photon orbit, no spin");
+    near(kerr::polarPhotonOrbit(1), 1 + std::sqrt(2.0), 1e-9, "polar photon orbit, maximal spin");
     near(kerr::horizon(0), 2, 1e-12, "horizon, no spin");
 
     // A photon placed on the equatorial photon orbit has no radial force:

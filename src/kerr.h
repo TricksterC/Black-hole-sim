@@ -13,6 +13,10 @@ double isco(double a);
 // Equatorial circular photon orbit; same sign convention.
 double photonOrbit(double a);
 
+// Radius where light can circle the hole over its poles: the "photon sphere"
+// of a spinning hole, between the two equatorial photon orbits.
+double polarPhotonOrbit(double a);
+
 // The geodesic integrator from shaders/kerr.glsl, in double precision.
 // x is a Kerr-Schild position and p the covariant momentum with p_t = -1.
 double radius(glm::dvec3 x, double a);

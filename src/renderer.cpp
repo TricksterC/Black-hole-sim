@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <stdexcept>
+#include <utility>
 
 #include "blackbody.h"
 #include "kerr.h"
@@ -50,7 +52,19 @@ Renderer::Renderer()
       copy_({"copy.frag"}),
       down_({"bloom_down.frag"}),
       up_({"bloom_up.frag"}),
-      composite_({"common.glsl", "composite.frag"}) {
+      composite_({"common.glsl", "composite.frag"}),
+      lines_({"lines.frag"}, "lines.vert") {
+    glGenVertexArrays(1, &lineVao_);
+    glGenBuffers(1, &lineBuffer_);
+    glBindVertexArray(lineVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, lineBuffer_);
+    const std::pair<int, size_t> attributes[] = {
+        {2, offsetof(LineVertex, ndc)}, {2, offsetof(LineVertex, shape)}, {3, offsetof(LineVertex, along)}};
+    for (GLuint i = 0; i < 3; ++i) {
+        glEnableVertexAttribArray(i);
+        glVertexAttribPointer(i, attributes[i].first, GL_FLOAT, GL_FALSE, sizeof(LineVertex),
+                              reinterpret_cast<const void*>(attributes[i].second));
+    }
     glGenVertexArrays(1, &vao_);
     const auto table = blackbodyTable(256);
     blackbody_ = makeTexture(GL_LINEAR);
@@ -67,9 +81,29 @@ void Renderer::updateDisk(const Settings& s) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, GLsizei(table.size()), 1, 0, GL_RED, GL_FLOAT, table.data());
 }
 
-glm::vec2 Renderer::tanFov(const Settings& s, glm::ivec2 size) {
-    const float t = std::tan(glm::radians(s.fovDegrees) / 2);
-    return t * glm::vec2(size) / float(std::max(1, std::min(size.x, size.y)));
+glm::vec2 Framing::tangent(float fovDegrees, glm::vec2 size) const {
+    const glm::vec2 open = size * glm::vec2(1 - insets.x - insets.z, 1 - insets.y - insets.w);
+    return std::tan(glm::radians(fovDegrees) / 2) * size / std::max(1.0f, std::min(open.x, open.y));
+}
+
+glm::vec2 Framing::center() const {
+    const glm::vec2 open(1 - insets.x - insets.z, 1 - insets.y - insets.w);
+    return glm::vec2(insets.x - insets.z, insets.w - insets.y) + shift * open;
+}
+
+void Renderer::drawLines(const std::vector<LineVertex>& vertices, float clock, float pixel) {
+    if (vertices.empty()) return;
+    glBindVertexArray(lineVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, lineBuffer_);
+    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(vertices.size() * sizeof(LineVertex)), vertices.data(), GL_STREAM_DRAW);
+    lines_.use();
+    glUniform1f(lines_.uniform("uClock"), clock);
+    glUniform1f(lines_.uniform("uPixel"), pixel);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    glDrawArrays(GL_TRIANGLES, 0, GLsizei(vertices.size()));
+    glDisable(GL_BLEND);
+    glBindVertexArray(vao_);
 }
 
 void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, bool shadowOnly,
@@ -91,7 +125,8 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     vec4("uUp", frame.up);
     vec4("uForward", frame.forward);
     glUniform3fv(trace_.uniform("uCamera"), 1, glm::value_ptr(glm::vec3(position)));
-    const glm::vec2 tangent = tanFov(s, size);
+    const glm::vec2 tangent = framing.tangent(s.fovDegrees, size), center = framing.center();
+    glUniform2fv(trace_.uniform("uCenter"), 1, glm::value_ptr(center));
     glUniform2fv(trace_.uniform("uTanFov"), 1, glm::value_ptr(tangent));
     const glm::vec2 jitter = jitterPixels / glm::vec2(size);
     glUniform2fv(trace_.uniform("uJitter"), 1, glm::value_ptr(jitter));
@@ -180,7 +215,7 @@ void Renderer::draw(const Settings& s, const OrbitCamera& camera, double time, g
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, size.x, size.y);
     composite_.use();
-    glUniform1f(composite_.uniform("uExposure"), s.exposure);
+    glUniform1f(composite_.uniform("uExposure"), s.exposure * dim);
     glUniform1f(composite_.uniform("uBloomStrength"), 0.07f * s.bloom);
     glUniform1f(composite_.uniform("uVignette"), s.vignette);
     glUniform1f(composite_.uniform("uAspect"), float(size.x) / float(size.y));

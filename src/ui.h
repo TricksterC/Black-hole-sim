@@ -1,21 +1,15 @@
 #pragma once
-#include "camera.h"
-#include "settings.h"
+#include "app.h"
 
-struct GLFWwindow;
-
-// The control panel, drawn with Dear ImGui.
+// The desktop control panel, drawn with Dear ImGui. The web version has its own
+// in web/ui.js.
 class Ui {
 public:
-    // `touch` makes controls larger and starts with the panel folded.
-    Ui(GLFWwindow* window, bool touch);
+    explicit Ui(GLFWwindow* window);
 
-    void draw(Settings& s, OrbitCamera& camera, float framesPerSecond, float renderScale);
+    void draw(App& app);
     bool wantsMouse() const;
     bool wantsKeyboard() const;
 
     bool visible = true;
-
-private:
-    bool touch_;
 };

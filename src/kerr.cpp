@@ -30,6 +30,16 @@ double isco(double a) {
 
 double photonOrbit(double a) { return 2 * (1 + std::cos(2.0 / 3 * std::acos(-a))); }
 
+double polarPhotonOrbit(double a) {
+    // Root of r^3 - 3 r^2 + a^2 r + a^2, where the critical orbit has Lz = 0.
+    double lo = 2, hi = 3.5;
+    for (int i = 0; i < 60; ++i) {
+        const double r = (lo + hi) / 2;
+        (r * r * r - 3 * r * r + a * a * r + a * a < 0 ? lo : hi) = r;
+    }
+    return lo;
+}
+
 double radius(glm::dvec3 x, double a) { return shared::kerrRadius(x, a); }
 
 void derivative(glm::dvec3 x, glm::dvec3 p, double a, glm::dvec3& dx, glm::dvec3& dp) {

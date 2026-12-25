@@ -17,10 +17,9 @@ void OrbitCamera::zoom(float factor) {
     goal_.distance = std::clamp(goal_.distance * factor, kMinDistance, kMaxDistance);
 }
 
-void OrbitCamera::set(float inclinationDegrees, float distance, float azimuthDegrees) {
+void OrbitCamera::set(float inclinationDegrees, float distance) {
     goal_.inclination = std::clamp(glm::radians(inclinationDegrees), kPoleMargin, 3.14159265f - kPoleMargin);
     goal_.distance = std::clamp(distance, kMinDistance, kMaxDistance);
-    goal_.azimuth = glm::radians(azimuthDegrees);
 }
 
 void OrbitCamera::update(float seconds) {

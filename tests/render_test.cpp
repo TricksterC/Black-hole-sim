@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
             const double a = -double(spin);
             const glm::dvec3 x = camera.position();
             const kerr::Frame f = kerr::staticFrame(x, camera.right(), camera.up(), camera.forward(), a);
-            const glm::dvec2 tangent = Renderer::tanFov(s, size);
+            const glm::dvec2 tangent = Framing{}.tangent(s.fovDegrees, size);
             const double r0 = kerr::radius(x, a);
             int inside = 0, wrong = 0;
             for (int j = 0; j < size.y; ++j) {
