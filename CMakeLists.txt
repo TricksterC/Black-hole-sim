@@ -68,7 +68,7 @@ if(EMSCRIPTEN)
     OUTPUT_NAME index SUFFIX .html
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/dist
     LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
-  foreach(file vercel.json style.css ui.js)
+  foreach(file style.css ui.js)
     configure_file(web/${file} ${CMAKE_SOURCE_DIR}/dist/${file} COPYONLY)
   endforeach()
 else()
