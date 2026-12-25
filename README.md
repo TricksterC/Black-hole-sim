@@ -84,8 +84,12 @@ The resolution adjusts itself to keep the motion smooth on slower machines.
 | How disk temperature changes with distance | It has no thickness, and light's travel time is ignored |
 | Color and brightness shifts of the disk | The default look softens those shifts and adds glow |
 
-**Strict physics** in the sidebar turns off the softening and the glow. The stars
-are invented, and the ship is far too big.
+**Strict physics** in the sidebar turns off the softening and the glow. The ship
+is far too big.
+
+The sky is the real one: 41,000 catalogued stars and NASA's map of the Milky Way,
+turned so our galaxy's center lies behind the hole in the opening view. Faint
+stars are brightened to suit a screen. Credits are in [`assets/`](assets/README.md).
 
 Distances are in units of GM/c², half the radius of a non-spinning hole. For a
 hole with the mass of the Sun that is about 1.5 km.
@@ -103,6 +107,7 @@ hole with the mass of the Sun that is about 1.5 km.
 | `src/web.cpp`, `web/` | The web page and its sidebar |
 | `src/ui.cpp` | The desktop controls |
 | `tests/` | Checks against known results |
+| `assets/`, `tools/make_sky.py` | The night sky, and how it was prepared |
 | `third_party/` | One public-domain header, for writing PNG files |
 
 The tests compare the code with exact answers: the shadow's outline pixel by

@@ -24,9 +24,9 @@ if(NOT EMSCRIPTEN)
   FetchContent_MakeAvailable(glfw)
 endif()
 
-# Shaders, and the font of the desktop controls, are compiled into the binary.
+# Shaders, the sky, and the font of the desktop controls, are compiled into the binary.
 file(GLOB SHADERS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/shaders/*)
-set(EMBED_FILES ${SHADERS})
+set(EMBED_FILES ${SHADERS} ${CMAKE_SOURCE_DIR}/assets/stars.bin ${CMAKE_SOURCE_DIR}/assets/milky_way.bin)
 if(NOT EMSCRIPTEN)
   list(APPEND EMBED_FILES ${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf)
 endif()
@@ -46,6 +46,7 @@ add_library(sim STATIC
   src/kerr.cpp
   src/light_paths.cpp
   src/renderer.cpp
+  src/sky.cpp
   src/window.cpp
   ${CMAKE_BINARY_DIR}/embedded.cpp)
 target_include_directories(sim PUBLIC src)
@@ -100,6 +101,9 @@ if(NOT EMSCRIPTEN)
   add_executable(light_path_test tests/light_path_test.cpp)
   target_link_libraries(light_path_test PRIVATE sim)
   add_test(NAME light_paths COMMAND light_path_test)
+  add_executable(sky_test tests/sky_test.cpp)
+  target_link_libraries(sky_test PRIVATE sim)
+  add_test(NAME sky COMMAND sky_test)
   add_executable(scaler_test tests/scaler_test.cpp)
   target_link_libraries(scaler_test PRIVATE sim)
   add_test(NAME resolution_scaler COMMAND scaler_test)

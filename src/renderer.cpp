@@ -9,7 +9,9 @@
 #include <utility>
 
 #include "blackbody.h"
+#include "embedded.h"
 #include "kerr.h"
+#include "sky.h"
 
 namespace {
 
@@ -70,6 +72,25 @@ Renderer::Renderer()
     blackbody_ = makeTexture(GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, GLsizei(table.size()), 1, 0, GL_RGB, GL_FLOAT, table.data());
     disk_ = makeTexture(GL_LINEAR);
+    loadSky();
+}
+
+void Renderer::loadSky() {
+    StarGrid grid = arrangeStars(loadStars());
+    starCells_ = makeTexture(GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RG32F, StarGrid::kCells, 6 * StarGrid::kCells, 0, GL_RG, GL_FLOAT,
+                 grid.cells.data());
+    const int across = 1024;  // even, so a star's two texels share a row
+    const int rows = int((grid.stars.size() + across - 1) / across);
+    grid.stars.resize(size_t(across) * rows);
+    stars_ = makeTexture(GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, across, rows, 0, GL_RGBA, GL_FLOAT, grid.stars.data());
+
+    milkyWay_ = makeTexture(GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, 768, 384, 0, GL_RGB, GL_UNSIGNED_BYTE, embeddedFile("milky_way.bin").data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glGenerateMipmap(GL_TEXTURE_2D);
 }
 
 void Renderer::updateDisk(const Settings& s) {
@@ -161,6 +182,9 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     glUniform1i(trace_.uniform("uMode"), int(mode));
     bindTexture(trace_, "uBlackbody", 0, blackbody_);
     bindTexture(trace_, "uDiskTemperature", 1, disk_);
+    bindTexture(trace_, "uStarCells", 2, starCells_);
+    bindTexture(trace_, "uStars", 3, stars_);
+    bindTexture(trace_, "uMilkyWay", 4, milkyWay_);
     drawFullscreen();
 }
 

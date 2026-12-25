@@ -61,10 +61,12 @@ public:
     float dim = 1;  // scene brightness behind the light paths
 
 private:
+    void loadSky();
     void updateDisk(const Settings& s);
     void bloom();
 
     GLuint vao_ = 0, blackbody_ = 0, disk_ = 0;
+    GLuint starCells_ = 0, stars_ = 0, milkyWay_ = 0;
     float diskSpin_ = -1, diskOuter_ = -1;  // what disk_ was built for
     GLuint lineVao_ = 0, lineBuffer_ = 0;
     Program trace_, copy_, down_, up_, composite_, lines_;
