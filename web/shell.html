@@ -44,6 +44,16 @@
   </div>
 </div>
 
+<div id="fall" hidden>
+  <p id="fall-note" role="status"></p>
+  <dl>
+    <div><dt>From the center</dt><dd id="fall-radius"></dd></div>
+    <div><dt>Your clock</dt><dd id="fall-own"></dd></div>
+    <div><dt>Clock far away</dt><dd id="fall-far"></dd></div>
+  </dl>
+  <div class="row"><button type="button" id="fall-stop" title="Stop (Esc)">Stop</button></div>
+</div>
+
 <aside id="panel" aria-label="Controls" hidden>
   <nav id="rail" aria-label="Quick controls">
     <button type="button" id="fold" aria-controls="controls" aria-expanded="true"><svg><use href="#i-panel"/></svg></button>
@@ -70,6 +80,9 @@
         <button type="button" data-view="82 28">Edge-on</button>
         <button type="button" data-view="25 36">From above</button>
         <button type="button" data-view="76 11">Close</button>
+      </div>
+      <div class="row">
+        <button type="button" id="fall-toggle" title="Fall in (F)">Fall in</button>
       </div>
       <label class="switch"><span>Orbit slowly</span><input type="checkbox" role="switch" data-set="autoOrbit"></label>
     </section>
@@ -148,7 +161,7 @@
     </details>
 
     <footer>
-      <p class="mouse">Drag to orbit, scroll to zoom.<br>Click anything to see where its light came from.<br>S saves an image, H hides everything.</p>
+      <p class="mouse">Drag to orbit, scroll to zoom.<br>Click anything to see where its light came from.<br>S saves an image, F falls in, H hides everything.</p>
       <p class="touch">Drag to orbit, pinch to zoom.<br>Tap anything to see where its light came from.</p>
     </footer>
   </div>

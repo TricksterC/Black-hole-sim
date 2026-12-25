@@ -175,12 +175,22 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; }
 #pick .row { margin-top: 4px; }
 #pick.docked { width: min(440px, 90vw); left: calc(50% + var(--covered, 0px) / 2); bottom: 20px; translate: -50% 0; }
 
+/* Readings during a fall. */
+#fall {
+  position: fixed; z-index: 1; bottom: 20px; left: calc(50% + var(--covered, 0px) / 2); translate: -50% 0;
+  display: grid; grid-template-columns: auto auto; align-items: center; gap: 10px 24px; padding: 12px 16px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; width: max-content;
+  transition: left 0.28s cubic-bezier(0.3, 0, 0.1, 1);
+}
+#fall p { grid-column: 1 / -1; font-size: 13px; color: #cfc7bd; }
+#fall dl { grid-template-columns: repeat(3, 104px); }
+
 #message {
   position: fixed; inset: 0; z-index: 3; display: grid; place-content: center; padding: 2rem;
   font-size: 16px; text-align: center; pointer-events: none;
 }
 #message p { max-width: 34rem; white-space: pre-line; }
-body.bare #panel, body.bare #legend { display: none; }
+body.bare #panel, body.bare #legend, body.bare #fall { display: none; }
 
 @media (pointer: coarse) {
   .mouse { display: none; }
@@ -205,6 +215,13 @@ body.bare #panel, body.bare #legend { display: none; }
   #rail #fold svg { rotate: -90deg; }
   #controls { flex: 1; min-height: 0; width: 100%; padding: 4px 20px 24px; }
   #pick, #pick.docked { left: 12px; right: 12px; bottom: calc(var(--covered-below, 0px) + 10px); width: auto; translate: none; }
+  #fall {
+    left: 12px; right: 12px; bottom: calc(var(--covered-below, 0px) + 10px); translate: none; width: auto;
+    grid-template-columns: 1fr auto; gap: 8px 12px; padding: 10px 12px;
+    transition: bottom 0.28s cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  #fall dl { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  #fall dt, #fall dd { font-size: 12px; }
   #legend {
     left: 12px; right: 12px; bottom: calc(var(--covered-below, 0px) + 10px); translate: none; width: auto;
     flex-wrap: wrap; justify-content: center; gap: 2px 16px; padding: 7px 10px; font-size: 12px;

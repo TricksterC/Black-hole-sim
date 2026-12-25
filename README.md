@@ -43,10 +43,28 @@ color shifted. **Show its path** draws the route it took.
 Then try the **Spin** slider. As the spin grows, the disk's inner edge moves in
 and the shadow flattens on one side.
 
+## Falling in
+
+Press **Fall in** and the camera lets go. Drag to look around on the way.
+
+![The view on reaching the horizon](docs/falling-in.jpg)
+
+The hole does not swallow the view. When you cross the horizon, nothing marks the
+spot, and you still see the sky around a dark patch that keeps growing. The trip
+ends just before the inner horizon, or close to the center if the hole hardly
+spins, because the known physics cannot be trusted beyond.
+
+The clocks are for a hole as heavy as the one in the middle of our galaxy. From
+the usual starting point the fall takes about an hour, and the part inside only
+seconds, so the camera slows time down as you get close. "Clock far away" is what
+you would read on a distant clock through a telescope. It lags behind yours,
+because you are racing away from its light.
+
 | Control | Does |
 | --- | --- |
 | Drag, scroll or pinch | Orbit and zoom |
 | Click or tap | See where that light came from |
+| F | Fall in, or stop falling |
 | L | Light paths |
 | S | Save a sharp image, up to 4K |
 | Space | Pause the gas |
@@ -70,7 +88,7 @@ For every frame:
 
 Two choices do much of the work:
 
-- **Coordinates.** The usual ones for a spinning hole break down at its edge and above its poles. This project uses Kerr-Schild coordinates, which stay smooth in both places, so rays can fall in without glitches.
+- **Coordinates.** The usual ones for a spinning hole break down at its edge and above its poles. This project uses Kerr-Schild coordinates, which stay smooth in both places, so rays can fall in without glitches. They come in two versions, one for a viewer outside and one that also works inside the hole, and the tests check that both draw the same picture.
 - **One integrator, compiled twice.** `kerr.glsl` is valid as both GLSL and C++. The GPU draws with it, the light paths use it, and the tests check it.
 
 The resolution adjusts itself to hold 45 to 60 frames a second, or about 40 on phones.
@@ -84,6 +102,7 @@ The resolution adjusts itself to hold 45 to 60 frames a second, or about 40 on p
 | How disk temperature changes with distance | How deep the disk is, and how its clouds are shaped. Set **Thickness** to 0 for a flat sheet |
 | Light's travel time: you see the far side of the disk later than the near side | The ship is far too big |
 | Color and brightness shifts of the disk | The default look softens those shifts and adds glow |
+| The path of the fall, and which way light reaches you at every point | The fall's pacing, its widening view, and an exposure that adapts |
 
 **Strict physics**, under **Look** in the sidebar, turns off the softening and the glow.
 
@@ -102,6 +121,7 @@ hole with the mass of the Sun that is about 1.5 km.
 | `shaders/trace.frag` | The loop that follows each pixel's ray |
 | `shaders/disk.glsl`, `sky.glsl`, `ship.glsl` | What a ray can meet |
 | `src/kerr.cpp` | Exact formulas, the camera's frame, disk temperatures |
+| `src/fall.cpp` | The path of the falling camera, and what it sees as ahead |
 | `src/light_paths.cpp` | The light-path overlay, and the path behind a click |
 | `src/renderer.cpp`, `app.cpp` | Drawing a frame; tying view, time and input together |
 | `src/web.cpp`, `web/` | The web page and its sidebar |
@@ -112,7 +132,7 @@ hole with the mass of the Sun that is about 1.5 km.
 
 The tests compare the code with exact answers: the shadow's outline pixel by
 pixel, the orbits of light, how far light bends far from the hole, and the
-disk's heat. They also check that the GPU and CPU agree on where light came from.
+disk's heat, and which part of the sky is left to see inside the hole. They also check that the GPU and CPU agree on where light came from.
 
 ## Running it
 

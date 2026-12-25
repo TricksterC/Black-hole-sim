@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "camera.h"
+#include "fall.h"
 #include "light_paths.h"
 #include "renderer.h"
 #include "resolution_scaler.h"
@@ -71,7 +72,17 @@ public:
     const std::optional<Pick>& pick() const { return pick_; }
     // True while light paths are seen from the angle the app chose.
     bool viewIsAutomatic() const;
-    void zoom(float factor) { camera.zoom(factor); }
+    void zoom(float factor) { if (!fall_) camera.zoom(factor); }
+
+    // Lets go of the camera, which then falls into the hole. At the end, or when
+    // stopped, the view goes back to where it was.
+    void startFall();
+    void stopFall();
+    bool falling() const { return fall_.has_value(); }
+    // How the fall is going, once it has begun.
+    const std::optional<Fall::Moment>& fallMoment() const { return fallMoment_; }
+    // Jumps to this many seconds into a fall from the current view.
+    void fallTo(double seconds);
     void setPinching(bool on) { pinching_ = on; }
     // Share of the window that panels cover: left, top, right, bottom.
     void setInsets(glm::vec4 insets);
@@ -93,6 +104,9 @@ private:
     void reframeLightPaths();
     void ease(float seconds);
     void continuePicture();
+    void continueFall(float seconds);
+    void showFall();
+    void endFall();
     void onMouseButton(int button, int action);
     bool fromAbove() const;
 
@@ -103,6 +117,15 @@ private:
         std::function<void(const Image&)> done;
     };
     std::optional<Picture> picture_;
+
+    struct Falling {
+        std::optional<Fall> path;  // once the camera has come to rest
+        double seconds = 0, startTime = 0;
+        glm::vec2 look{0}, lookGoal{0};  // yaw and pitch away from the hole
+        bool stopping = false;
+    };
+    std::optional<Falling> fall_;
+    std::optional<Fall::Moment> fallMoment_;
 
     GLFWwindow* window_;
     float pixel_ = 1;  // framebuffer pixels per window unit

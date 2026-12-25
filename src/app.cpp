@@ -68,7 +68,7 @@ void describe(Pick& pick, Renderer::Source source, bool eyeAbove, double spin) {
 }  // namespace
 
 void App::pickAt(glm::vec2 share) {
-    if (settings.lightPaths) return;
+    if (settings.lightPaths || fall_) return;
     camera.hold();
     const glm::ivec2 size(size_);
     const glm::vec2 uv(share.x, 1 - share.y);
@@ -113,19 +113,30 @@ void App::handleMouse(float viewHeight, bool pointerOnPanel) {
     const bool down = glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
     // A drag belongs to whatever it started on: a panel or the view.
     if (down && !pressed_) dragging_ = !pointerOnPanel;
-    else if (down && dragging_ && !pinching_) camera.drag(at - cursor_, viewHeight);
+    else if (down && dragging_ && !pinching_) {
+        if (fall_ && fall_->path) {
+            // The scene follows the pointer.
+            glm::vec2& look = fall_->lookGoal;
+            look += glm::vec2(-1, 1) * glm::vec2(at - cursor_) * (2.5f / std::max(viewHeight, 1.0f));
+            look.y = std::clamp(look.y, -1.5f, 1.5f);
+        } else if (!fall_) {
+            camera.drag(at - cursor_, viewHeight);
+        }
+    }
     if (!down) dragging_ = false;
     pressed_ = down;
     cursor_ = at;
 }
 
 void App::view(float inclinationDegrees, float distance) {
+    endFall();
     if (settings.lightPaths) setEye(inclinationDegrees, distance);
     else camera.set(inclinationDegrees, distance);
 }
 
 void App::setLightPaths(bool on) {
     pick_.reset();
+    endFall();
     if (on == settings.lightPaths) return;
     settings.lightPaths = on;
     if (on) {
@@ -194,9 +205,78 @@ bool App::viewIsAutomatic() const {
 
 void App::place(float inclinationDegrees, float distance, float azimuthDegrees) {
     pick_.reset();
+    endFall();
     camera.set(inclinationDegrees, distance);
     camera.setAzimuth(glm::radians(azimuthDegrees));
     camera.jump();
+}
+
+void App::startFall() {
+    if (fall_) return;
+    pick_.reset();
+    setLightPaths(false);
+    fall_.emplace();
+    // Start clear of the gas, which would hide the way in.
+    const float inclination = camera.goalInclinationDegrees();
+    const float clear = glm::degrees(std::asin(1.3f * settings.diskThickness + 0.02f));
+    if (std::abs(inclination - 90) < clear) camera.set(inclination > 90 ? 90 + clear : 90 - clear, camera.goalDistance());
+}
+
+void App::stopFall() {
+    if (!fall_) return;
+    if (fall_->path) fall_->stopping = true;
+    else endFall();
+}
+
+void App::endFall() {
+    fall_.reset();
+    fallMoment_.reset();
+    renderer.faller.reset();
+}
+
+void App::fallTo(double seconds) {
+    startFall();
+    camera.jump();
+    fall_->path.emplace(camera.position(), settings.spin);
+    fall_->seconds = std::min(seconds, Fall::kSeconds);
+    fall_->startTime = time;
+    showFall();
+}
+
+void App::continueFall(float seconds) {
+    if (!fall_) {
+        renderer.fade = std::min(1.0f, renderer.fade + seconds / 0.8f);
+        return;
+    }
+    if (!fall_->path) {
+        if (camera.moving()) return;
+        fall_->path.emplace(camera.position(), settings.spin);
+        fall_->startTime = time;
+    }
+    if (fall_->path->spin() != double(settings.spin)) fall_->stopping = true;
+    if (!settings.paused && !fall_->stopping) fall_->seconds += seconds;
+    fall_->look += (1 - std::exp(-10 * seconds)) * (fall_->lookGoal - fall_->look);
+    if (fall_->stopping) renderer.fade -= seconds / 0.4f;
+    else renderer.fade = float(std::min(1.0, (Fall::kSeconds - fall_->seconds) / 1.5));
+    if (renderer.fade <= 0) {
+        renderer.fade = 0;
+        endFall();
+        return;
+    }
+    if (!fall_->stopping) showFall();
+}
+
+void App::showFall() {
+    const Fall& path = *fall_->path;
+    const Fall::Moment m = path.at(fall_->seconds);
+    time = fall_->startTime + m.time;
+    // The dark part soon fills an ordinary view, so take in more and more.
+    const float near = float(std::log(path.startRadius() / m.r) / std::log(path.startRadius() / kerr::horizon(path.spin())));
+    const float wide = glm::mix(settings.fovDegrees, 105.0f, glm::smoothstep(0.1f, 1.0f, near));
+    // Falling brightens the light ahead; eyes would adapt, and so does this.
+    renderer.faller = {m.x, path.frame(m, fall_->look.x, fall_->look.y), path.startRadius(), path.shiftAtRest(), wide,
+                       std::exp(-0.8f * glm::smoothstep(0.2f, 1.0f, near))};
+    fallMoment_ = m;
 }
 
 void App::setInsets(glm::vec4 insets) {
@@ -319,9 +399,10 @@ bool App::frame(bool pointerOnPanel) {
         if (!pointerOnPanel) pickAt(*click_ / glm::dvec2(windowSize));
         click_.reset();
     }
-    if (settings.autoOrbit && !dragging_ && !pick_) camera.rotate(0.06f * dt);
+    if (settings.autoOrbit && !dragging_ && !pick_ && !fall_) camera.rotate(0.06f * dt);
     camera.update(dt);
-    if (!settings.paused) time += double(dt) * settings.speed;
+    if (!settings.paused && !fallMoment_) time += double(dt) * settings.speed;
+    continueFall(dt);
 
     const bool easing = length(insets_ - renderer.framing.insets) + length(shift_ - renderer.framing.shift) > 1e-3f;
     // What a pick says holds only for the view and hole it was made in.
@@ -329,7 +410,7 @@ bool App::frame(bool pointerOnPanel) {
     if (pick_ && !pick_->aside && (camera.moving() || easing)) pick_.reset();
     ease(dt);
     const float scale = settings.autoResolution ? scaler_.update(elapsed) : settings.renderScale;
-    const bool still = !camera.moving() && !easing;
+    const bool still = !camera.moving() && !easing && !(fall_ && (!settings.paused || length(fall_->lookGoal - fall_->look) > 1e-3f));
     draw(size, scale, still ? 0.2f : 0.6f, pixel_, still);
     overlay.framesPerSecond = 1 / frameSeconds_;
     overlay.renderScale = scale;

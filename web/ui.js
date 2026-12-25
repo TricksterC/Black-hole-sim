@@ -165,6 +165,9 @@ function announce(button, text) {
   button.timer = setTimeout(() => { button.textContent = button.dataset.label; }, 2200);
 }
 
+const fall = (on) => Module.ccall('bh_fall', null, ['number'], [on ? 1 : 0]);
+const falling = () => !$('#fall').hidden;
+
 const closePick = () => Module.ccall('bh_pick_close', null, [], []);
 
 function start() {
@@ -188,6 +191,8 @@ function start() {
   }
   $('#pick-show').addEventListener('click', () => Module.ccall('bh_pick_show', null, [], []));
   $('#pick-close').addEventListener('click', closePick);
+  $('#fall-toggle').addEventListener('click', () => fall(!falling()));
+  $('#fall-stop').addEventListener('click', () => fall(false));
   $('#copy-link').addEventListener('click', copyLink);
   $('#save-image').addEventListener('click', saveImage);
   $('#fold').addEventListener('click', () => fold(!panel.classList.contains('folded')));
@@ -203,7 +208,8 @@ function start() {
     if (key === 'h') {
       document.body.classList.toggle('bare');
       place();
-    } else if (key === 'escape') closePick();
+    } else if (key === 'escape') falling() ? fall(false) : closePick();
+    else if (key === 'f') fall(!falling());
     else if (key === 'c') fold(!panel.classList.contains('folded'));
     else if (key === 's') saveImage();
     else if (key === 'l') toggle('lightPaths');
@@ -251,11 +257,36 @@ function showPick(state, number, x, y) {
   card.style.top = `${Math.max(12, Math.min(innerHeight - height - 12, top - height / 2))}px`;
 }
 
+// Readings during a fall. Times are for a hole as heavy as the one in the middle
+// of our galaxy, 4.3 million suns, where GM/c³ is 21.2 seconds.
+let fallState = 0;
+function showFall(state, radius, own, far) {
+  if (state !== fallState) {
+    fallState = state;
+    $('#fall').hidden = state === 0;
+    $('#fall-toggle').textContent = state === 0 ? 'Fall in' : 'Stop falling';
+    $('#fall-note').textContent = state === 2
+      ? 'You are inside the horizon. Nothing marked the crossing, but there is no way back.'
+      : 'Falling. Drag to look around.';
+    refresh();
+  }
+  if (state === 0) return;
+  const clock = (time) => {
+    const seconds = Math.floor(time * 21.2);
+    const two = (n) => String(n).padStart(2, '0');
+    return `${Math.floor(seconds / 3600)}:${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`;
+  };
+  $('#fall-radius').textContent = `${radius.toFixed(2)} GM/c²`;
+  $('#fall-own').textContent = clock(own);
+  $('#fall-far').textContent = clock(far);
+}
+
 const labels = [$('#label-eye'), $('#label-sphere')];
 let frames = 0;
 function onFrame() {
   const at = Module.ccall('bh_overlay', 'number', [], []) >> 2;
-  const values = Module.HEAPF32.subarray(at, at + 12);
+  const values = Module.HEAPF32.subarray(at, at + 16);
+  showFall(values[12], values[13], values[14], values[15]);
   showPick(values[8], values[9], values[10], values[11]);
   labels.forEach((label, i) => {
     const [x, y, visible] = values.subarray(2 + 3 * i, 5 + 3 * i);

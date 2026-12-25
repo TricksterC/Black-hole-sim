@@ -148,6 +148,18 @@ void Ui::draw(App& app) {
         ImGui::SameLine();
         if (ImGui::Button("Close")) app.view(76, 11);
         ImGui::Checkbox("Orbit slowly", &s.autoOrbit);
+        if (ImGui::Button(app.falling() ? "Stop falling" : "Fall in")) app.falling() ? app.stopFall() : app.startFall();
+        if (const auto& fall = app.fallMoment()) {
+            // For a hole as heavy as the one in the middle of our galaxy.
+            const auto clock = [](const char* name, double time) {
+                const int seconds = int(time * 21.2);
+                ImGui::TextDisabled("%s %d:%02d:%02d", name, seconds / 3600, seconds / 60 % 60, seconds % 60);
+            };
+            ImGui::TextDisabled("%.2f GM/c\xc2\xb2 from the center%s", fall->r,
+                                fall->r < kerr::horizon(s.spin) ? ", inside the horizon" : "");
+            clock("Your clock", fall->ownTime);
+            clock("Clock far away", fall->farTime);
+        }
         if (ImGui::Button("Save image")) saveRequested_ = true;
 
         if (ImGui::CollapsingHeader("Light paths", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -195,7 +207,7 @@ void Ui::draw(App& app) {
         }
         ImGui::Separator();
         ImGui::TextDisabled("%.0f fps at %.0f%% resolution", app.overlay.framesPerSecond, app.overlay.renderScale * 100);
-        ImGui::TextDisabled("Drag to orbit, scroll to zoom,\nclick to see where light came from,\nS saves an image, H hides this");
+        ImGui::TextDisabled("Drag to orbit, scroll to zoom,\nclick to see where light came from,\nS saves an image, F falls in, H hides this");
         ImGui::PopItemWidth();
     }
     ImGui::End();

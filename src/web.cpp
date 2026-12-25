@@ -153,15 +153,19 @@ EMSCRIPTEN_KEEPALIVE const char* bh_pick_detail() { return app->pick() ? app->pi
 EMSCRIPTEN_KEEPALIVE void bh_pick_show() { app->showPickedPath(); }
 EMSCRIPTEN_KEEPALIVE void bh_pick_close() { app->closePick(); }
 
+EMSCRIPTEN_KEEPALIVE void bh_fall(bool on) { on ? app->startFall() : app->stopFall(); }
+
 EMSCRIPTEN_KEEPALIVE void bh_insets(float left, float top, float right, float bottom) {
     app->setInsets({left, top, right, bottom});
 }
 
 // What changes every frame, as numbers: fps, scale, then x, y, visible for the
 // eye and for the photon sphere, then the pick: 0 for none, 1 for one in the
-// view or 2 with its path shown; its number; x and y.
+// view or 2 with its path shown; its number; x and y. Then the fall: 0 for none,
+// 1 for outside the horizon or 2 for inside; radius; time on the falling clock and
+// on a distant one.
 EMSCRIPTEN_KEEPALIVE const float* bh_overlay() {
-    static float out[12];
+    static float out[16];
     const Overlay& o = app->overlay;
     out[0] = o.framesPerSecond;
     out[1] = o.renderScale;
@@ -176,6 +180,11 @@ EMSCRIPTEN_KEEPALIVE const float* bh_overlay() {
     out[i++] = pick ? float(pick->number) : 0;
     out[i++] = pick ? pick->at.x : 0;
     out[i++] = pick ? pick->at.y : 0;
+    const auto& fall = app->fallMoment();
+    out[i++] = !app->falling() ? 0 : fall && fall->r < kerr::horizon(app->settings.spin) ? 2 : 1;
+    out[i++] = fall ? float(fall->r) : app->camera.distance();
+    out[i++] = fall ? float(fall->ownTime) : 0;
+    out[i++] = fall ? float(fall->farTime) : 0;
     return out;
 }
 

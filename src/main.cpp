@@ -25,6 +25,7 @@ struct Options {
     std::string screenshot;
     glm::ivec2 size{1280, 720};
     int benchmark = 0;
+    float fall = -1;
 };
 
 constexpr const char* kUsage =
@@ -32,6 +33,7 @@ constexpr const char* kUsage =
     "  --size W H                  window or image size\n"
     "  --spin A                    0 to 0.998\n"
     "  --view INCLINATION DISTANCE degrees from the spin axis, GM/c^2\n"
+    "  --fall SECONDS              this far into a fall from there, 0 to 35\n"
     "  --strict                    physical Doppler contrast, no bloom\n"
     "  --light-paths               show how light reaches the viewer\n"
     "  --time T                    simulated time to start at, GM/c^3\n"
@@ -65,6 +67,7 @@ Start parse(int argc, char** argv) {
         else if (arg == "--view") { o.inclination = number(); o.distance = number(); }
         else if (arg == "--spin") o.settings.spin = std::clamp(number(), 0.0f, 0.998f);
         else if (arg == "--time") o.time = number();
+        else if (arg == "--fall") o.options.fall = number();
         else if (arg == "--strict") o.settings.setStrict();
         else if (arg == "--light-paths") o.settings.lightPaths = true;
         else throw std::runtime_error(kUsage);
@@ -121,6 +124,7 @@ int run(int argc, char** argv) {
     app->camera.set(start.inclination, start.distance);
     app->setLightPaths(lightPaths);
     app->settle(options.size);
+    if (options.fall >= 0) app->fallTo(options.fall);
     if (offscreen) {
         if (options.benchmark > 0) benchmark(options);
         if (!options.screenshot.empty()) {
@@ -137,7 +141,9 @@ int run(int argc, char** argv) {
         if (key == GLFW_KEY_L) app->setLightPaths(!app->settings.lightPaths);
         if (key == GLFW_KEY_S) savePicture(*ui);
         if (key == GLFW_KEY_SPACE) app->settings.paused = !app->settings.paused;
-        if (key == GLFW_KEY_ESCAPE && app->pick()) app->closePick();
+        if (key == GLFW_KEY_F) app->falling() ? app->stopFall() : app->startFall();
+        if (key == GLFW_KEY_ESCAPE && app->falling()) app->stopFall();
+        else if (key == GLFW_KEY_ESCAPE && app->pick()) app->closePick();
         else if (key == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(w, GLFW_TRUE);
     });
     glfwSetScrollCallback(window, [](GLFWwindow*, double, double y) {
