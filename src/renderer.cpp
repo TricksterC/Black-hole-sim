@@ -185,26 +185,39 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     glBindVertexArray(vao_);
     trace_.use();
 
-    const double traceSpin = -double(s.spin);
-    const glm::dvec3 position = camera.position();
-    const kerr::Frame frame = kerr::staticFrame(position, camera.right(), camera.up(), camera.forward(), traceSpin);
+    const double traceSpin = faller ? s.spin : -double(s.spin);
+    const glm::dvec3 position = faller ? faller->position : camera.position();
+    kerr::Frame frame = faller ? faller->frame
+                               : kerr::staticFrame(position, camera.right(), camera.up(), camera.forward(), traceSpin);
+    if (faller) {
+        // Arriving light moves against the direction it is seen in.
+        frame.right = -frame.right;
+        frame.up = -frame.up;
+        frame.forward = -frame.forward;
+    }
     auto vec4 = [&](const char* name, glm::vec4 v) { glUniform4fv(trace_.uniform(name), 1, glm::value_ptr(v)); };
     vec4("uObserver", frame.observer);
     vec4("uRight", frame.right);
     vec4("uUp", frame.up);
     vec4("uForward", frame.forward);
     glUniform3fv(trace_.uniform("uCamera"), 1, glm::value_ptr(glm::vec3(position)));
-    const glm::vec2 tangent = framing.tangent(s.fovDegrees, viewSize), center = framing.center();
+    const glm::vec2 tangent = framing.tangent(faller ? faller->fovDegrees : s.fovDegrees, viewSize), center = framing.center();
     glUniform2fv(trace_.uniform("uCenter"), 1, glm::value_ptr(center));
     glUniform2fv(trace_.uniform("uTanFov"), 1, glm::value_ptr(tangent));
     glUniform2fv(trace_.uniform("uJitter"), 1, glm::value_ptr(jitter));
     auto real = [&](const char* name, double v) { glUniform1f(trace_.uniform(name), float(v)); };
     real("uTraceSpin", traceSpin);
     real("uHorizon", kerr::horizon(traceSpin));
+    real("uShiftAtRest", faller ? faller->shiftAtRest : 1);
+    real("uInnerOrbit", kerr::photonOrbit(s.spin));
+    glUniform1i(trace_.uniform("uFalling"), faller.has_value());
+    // Counted from a straight trip from the middle, at the start of a fall.
+    real("uAgeStart", faller ? -faller->startRadius - 2 * kerr::lag(faller->startRadius, s.spin) : -length(position));
     real("uStepScale", s.stepScale);
-    real("uEscapeRadius", std::max(60.0, 1.2 * camera.distance()));
+    real("uEscapeRadius", std::max(60.0, 1.2 * length(position)));
     real("uPixelAngle", 2 * tangent.y / viewSize.y * starSize);
-    real("uStarBrightness", s.starBrightness);
+    // A wide view packs more stars into each pixel, so they are dimmed to match.
+    real("uStarBrightness", s.starBrightness * framing.tangent(s.fovDegrees, viewSize).y / tangent.y);
     real("uSpin", s.spin);
     real("uDiskInner", kerr::isco(s.spin));
     real("uDiskOuter", s.diskOuter);
@@ -304,7 +317,7 @@ void Renderer::draw(const Settings& s, const OrbitCamera& camera, double time, g
     glBindFramebuffer(GL_FRAMEBUFFER, output);
     glViewport(0, 0, size.x, size.y);
     composite_.use();
-    glUniform1f(composite_.uniform("uExposure"), s.exposure * dim);
+    glUniform1f(composite_.uniform("uExposure"), s.exposure * dim * fade * (faller ? faller->exposure : 1));
     glUniform1f(composite_.uniform("uBloomStrength"), 0.07f * s.bloom);
     glUniform1f(composite_.uniform("uVignette"), s.vignette);
     glUniform1f(composite_.uniform("uAspect"), float(size.x) / float(size.y));

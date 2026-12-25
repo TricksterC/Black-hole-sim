@@ -1,8 +1,10 @@
 #pragma once
 #include <glm/glm.hpp>
+#include <optional>
 #include <vector>
 
 #include "camera.h"
+#include "fall.h"
 #include "gl_util.h"
 #include "light_paths.h"
 #include "settings.h"
@@ -22,6 +24,14 @@ struct Framing {
     // Tangents of the half angles of view, and the hole's place on screen.
     glm::vec2 tangent(float fovDegrees, glm::vec2 size) const;
     glm::vec2 center() const;
+};
+
+// A viewer in free fall, in the coordinates of Fall.
+struct Faller {
+    glm::dvec3 position;
+    kerr::Frame frame;
+    double startRadius, shiftAtRest;  // where the fall began
+    float fovDegrees, exposure = 1;
 };
 
 class Renderer {
@@ -63,6 +73,8 @@ public:
     Framing framing;
     float starSize = 1;  // in pixels, for pictures sharper than the window
     float dim = 1;  // scene brightness behind the light paths
+    float fade = 1;  // of the whole picture, to black
+    std::optional<Faller> faller;  // if set, whose eyes to look through instead of the camera
 
 private:
     void loadSky();

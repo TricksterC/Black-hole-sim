@@ -9,6 +9,16 @@ uniform float uDiskBrightness;
 uniform float uDiskOpacity;
 uniform float uCinematic;  // 0: true Doppler contrast, 1: none
 uniform float uTime;       // in units of GM/c^3, for light arriving now
+uniform float uDelay;      // 1 to show gas as it was when its light left, or 0
+uniform bool uFalling;     // in the coordinates of falling light; see kerrTurn
+
+// Azimuth and time by which to look up the pattern of the gas at x, whose
+// light took `delay` to arrive.
+vec2 gasPlace(vec3 x, float r, float delay) {
+    vec2 at = vec2(atan(x.y, x.x), uTime - delay);
+    if (uFalling) at -= 2.0 * vec2(kerrTurn(r, uSpin), uDelay * kerrLag(r, uSpin));
+    return at;
+}
 
 // Turbulent streaks carried around by the gas. Inner gas laps outer gas, which
 // would wind the pattern up without limit, so two copies are faded in turn.
@@ -54,7 +64,8 @@ void crossDisk(vec3 x, vec3 p, float observed, float delay, inout vec3 light, in
     if (r < uDiskInner || r > uDiskOuter) return;
     float omega = 1.0 / (pow(r, 1.5) + uSpin);
     float s = (r - uDiskInner) / (uDiskOuter - uDiskInner);
-    float n = streaks(r, atan(x.y, x.x), omega, uTime - delay);
+    vec2 at = gasPlace(x, r, delay);
+    float n = streaks(r, at.x, omega, at.y);
     float alpha = clamp(uDiskOpacity * gasFade(s, n), 0.0, 1.0);
     float heat = mix(kBetween, 1.0, smoothstep(0.22, 0.62, n));
     float lz = x.x * p.y - x.y * p.x;
@@ -119,7 +130,8 @@ float crossGas(vec3 x0, vec3 x1, vec3 p0, vec3 p1, float delay0, float delay1, f
         if (r < uDiskInner || r > uDiskOuter || h * h > 1.0) continue;
         float omega = 1.0 / (pow(r, 1.5) + uSpin);
         float s = (r - uDiskInner) / (uDiskOuter - uDiskInner);
-        vec2 n = clouds(r, atan(x.y, x.x), x.z, omega, uTime - mix(delay0, delay1, t));
+        vec2 at = gasPlace(x, r, mix(delay0, delay1, t));
+        vec2 n = clouds(r, at.x, x.z, omega, at.y);
         // Clouds get sparser with height, which gives the disk an uneven top.
         // Below them a layer without holes hides whatever is behind the disk.
         float edge = 0.36 + 0.40 * h * h;

@@ -11,8 +11,12 @@ using vec3 = glm::dvec3;
 using real = double;
 using glm::clamp;
 using glm::dot;
+using std::abs;
+using std::atan;
+using std::log;
 using std::sqrt;
 inline double max(double a, double b) { return a > b ? a : b; }
+inline double min(double a, double b) { return a < b ? a : b; }
 #define OUT(T) T&
 #define INOUT(T) T&
 #include "../shaders/kerr.glsl"
@@ -22,6 +26,8 @@ inline double max(double a, double b) { return a > b ? a : b; }
 }  // namespace
 
 double horizon(double a) { return 1 + std::sqrt(1 - a * a); }
+
+double innerHorizon(double a) { return 1 - std::sqrt(1 - a * a); }
 
 double isco(double a) {
     const double z1 = 1 + std::cbrt(1 - a * a) * (std::cbrt(1 + a) + std::cbrt(1 - a));
@@ -57,6 +63,14 @@ double stepSize(double r, double a, double stepScale) {
     return shared::kerrStepSize(r, horizon(a), stepScale);
 }
 
+double fallStepSize(double r, double a, glm::dvec3 p, double stepScale) {
+    return shared::fallStepSize(r, horizon(a), p, stepScale);
+}
+
+double turn(double r, double a) { return shared::kerrTurn(r, a); }
+
+double lag(double r, double a) { return shared::kerrLag(r, a); }
+
 namespace {
 
 struct Metric {
@@ -90,14 +104,21 @@ double carter(glm::dvec3 x, glm::dvec3 p, double a) {
            a * a * cos2;
 }
 
-Frame staticFrame(glm::dvec3 x, glm::dvec3 right, glm::dvec3 up, glm::dvec3 forward, double a) {
+glm::dvec4 atRest(glm::dvec3 x, double a) { return glm::dvec4(0, 0, 0, 1) / std::sqrt(1 - metric(x, a).f); }
+
+glm::dvec4 lower(glm::dvec3 x, glm::dvec4 v, double a) {
     const Metric m = metric(x, a);
     const glm::dvec4 l(m.l, 1.0);
-    auto lower = [&](glm::dvec4 v) {
-        return glm::dvec4(glm::dvec3(v), -v.w) + m.f * dot(l, v) * l;
-    };
-    // Gram-Schmidt with the curved metric, starting from the rest frame.
-    const glm::dvec4 u = glm::dvec4(0, 0, 0, 1) / std::sqrt(1 - m.f);
+    return glm::dvec4(glm::dvec3(v), -v.w) + m.f * dot(l, v) * l;
+}
+
+Frame staticFrame(glm::dvec3 x, glm::dvec3 right, glm::dvec3 up, glm::dvec3 forward, double a) {
+    return movingFrame(x, atRest(x, a), right, up, forward, a);
+}
+
+Frame movingFrame(glm::dvec3 x, glm::dvec4 u, glm::dvec3 right, glm::dvec3 up, glm::dvec3 forward, double a) {
+    auto lower = [&](glm::dvec4 v) { return kerr::lower(x, v, a); };
+    // Gram-Schmidt with the curved metric, starting from the observer's motion.
     std::vector<glm::dvec4> basis;
     auto add = [&](glm::dvec3 direction) {
         glm::dvec4 v(direction, 0.0);

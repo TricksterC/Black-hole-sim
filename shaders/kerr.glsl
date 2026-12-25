@@ -64,6 +64,19 @@ real orbitClock(vec3 x, real a, real omega) {
     return 1.0 / sqrt(max(1.0 - omega * omega * across - f * drag * drag, 1e-4));
 }
 
+// Two versions of these coordinates agree far away: one follows falling light,
+// the other, which the tracer uses for a viewer at rest, light run backwards.
+// Going from the first to the second subtracts twice these from the azimuth and
+// the time of a place outside the hole. The first is also valid inside.
+real kerrTurn(real r, real a) {
+    real root = sqrt(1.0 - a * a);
+    return a / (2.0 * root) * log((r - 1.0 - root) / (r - 1.0 + root)) + atan(a / r);
+}
+real kerrLag(real r, real a) {
+    real root = sqrt(1.0 - a * a);
+    return ((1.0 + root) * log(r - 1.0 - root) - (1.0 - root) * log(r - 1.0 + root)) / root;
+}
+
 // One fourth-order Runge-Kutta step of size h.
 void kerrStep(real a, real h, INOUT(vec3) x, INOUT(vec3) p) {
     vec3 x1; vec3 p1; vec3 x2; vec3 p2; vec3 x3; vec3 p3; vec3 x4; vec3 p4;
@@ -81,4 +94,11 @@ void kerrStep(real a, real h, INOUT(vec3) x, INOUT(vec3) p) {
 // and longer strides far out, where light runs nearly straight.
 real kerrStepSize(real r, real rh, real stepScale) {
     return stepScale * r * clamp(0.15 + 0.6 * (r - rh), 0.0, 1.0) * clamp(0.125 * r, 1.0, 4.0);
+}
+
+// The same for a falling viewer, who may be inside. Light that lost most of its
+// energy climbing out has a large p in these units, and needs shorter steps.
+real fallStepSize(real r, real rh, vec3 p, real stepScale) {
+    return stepScale * r * clamp(0.45 + 0.6 * (r - rh), min(0.45, 0.7 * r), 1.0) * clamp(0.125 * r, 1.0, 4.0) /
+           max(1.0, 0.5 * sqrt(dot(p, p)));
 }

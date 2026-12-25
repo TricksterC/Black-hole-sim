@@ -42,6 +42,7 @@ add_library(sim STATIC
   src/app.cpp
   src/blackbody.cpp
   src/camera.cpp
+  src/fall.cpp
   src/gl_util.cpp
   src/kerr.cpp
   src/light_paths.cpp
@@ -101,6 +102,14 @@ if(NOT EMSCRIPTEN)
   add_executable(light_path_test tests/light_path_test.cpp)
   target_link_libraries(light_path_test PRIVATE sim)
   add_test(NAME light_paths COMMAND light_path_test)
+  add_executable(fall_test tests/fall_test.cpp)
+  target_link_libraries(fall_test PRIVATE sim)
+  foreach(name path same "sky 0" "sky 0.5" "sky 0.9" "sky 0.998")
+    string(REPLACE " " "_" id ${name})
+    separate_arguments(arguments UNIX_COMMAND ${name})
+    add_test(NAME fall_${id} COMMAND fall_test ${arguments})
+    set_tests_properties(fall_${id} PROPERTIES SKIP_RETURN_CODE 77)
+  endforeach()
   add_executable(sky_test tests/sky_test.cpp)
   target_link_libraries(sky_test PRIVATE sim)
   add_test(NAME sky COMMAND sky_test)
