@@ -30,7 +30,7 @@ button, input, summary { font: inherit; color: inherit; }
 #panel {
   position: fixed; inset: 0 auto 0 0; z-index: 2; width: var(--open);
   display: flex; background: var(--panel); border-right: 1px solid var(--line);
-  overflow: hidden; transition: width 0.28s cubic-bezier(0.3, 0, 0.1, 1);
+  overflow: clip; transition: width 0.28s cubic-bezier(0.3, 0, 0.1, 1);
 }
 #panel.folded { width: var(--rail); }
 #rail {
@@ -51,7 +51,7 @@ button, input, summary { font: inherit; color: inherit; }
 #rail button[aria-pressed="true"] .when-off, #rail button:not([aria-pressed="true"]) .when-on { display: none; }
 
 #controls {
-  flex: none; width: calc(var(--open) - var(--rail) - 1px); padding: 18px 18px 24px 8px;
+  position: relative; flex: none; width: calc(var(--open) - var(--rail) - 1px); padding: 18px 18px 24px 8px;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   scrollbar-color: var(--fill-strong) transparent; transition: opacity 0.2s, visibility 0.2s;
 }
@@ -114,12 +114,13 @@ input[type="range"]::-moz-range-thumb {
 
 .choice { display: flex; padding: 3px; border-radius: 9px; background: var(--fill); }
 .choice label {
-  flex: 1; padding: 5px 4px; border-radius: 6px; text-align: center; cursor: pointer; color: var(--quiet);
+  position: relative; flex: 1; padding: 5px 4px; border-radius: 6px; text-align: center; cursor: pointer; color: var(--quiet);
 }
 .choice label:hover { color: var(--ink); }
 .choice label:has(:checked) { background: var(--fill-strong); color: var(--ink); }
 .choice label:has(:focus-visible) { outline: 2px solid var(--glow); }
-.choice input { position: absolute; opacity: 0; pointer-events: none; }
+/* Hidden but kept inside its label: browsers scroll to whatever has the focus. */
+.choice input { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }
 
 summary { cursor: pointer; }
 summary::marker { color: var(--quiet); }
