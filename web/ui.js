@@ -128,6 +128,35 @@ async function copyLink() {
   announce($('#copy-link'), done);
 }
 
+function saveImage() {
+  const button = $('#save-image');
+  if (button.disabled) return;
+  button.disabled = true;
+  button.dataset.label ??= button.textContent;
+  button.textContent = 'Saving…';
+  Module.ccall('bh_picture', null, [], []);
+}
+
+// Called by the app when the picture is ready, with its pixels in memory.
+function onPicture(at, width, height) {
+  const sheet = document.createElement('canvas');
+  sheet.width = width;
+  sheet.height = height;
+  const pixels = new Uint8ClampedArray(Module.HEAPU8.slice(at, at + width * height * 4).buffer);
+  sheet.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
+  sheet.toBlob((blob) => {
+    const button = $('#save-image');
+    button.disabled = false;
+    if (!blob) return announce(button, 'Could not save');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'black-hole.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    announce(button, 'Saved');
+  }, 'image/png');
+}
+
 // Shows a result on the button that caused it, for a moment.
 function announce(button, text) {
   button.dataset.label ??= button.textContent;
@@ -156,6 +185,7 @@ function start() {
     });
   }
   $('#copy-link').addEventListener('click', copyLink);
+  $('#save-image').addEventListener('click', saveImage);
   $('#fold').addEventListener('click', () => fold(!panel.classList.contains('folded')));
 
   // The app's window layer listens on the document and swallows keys, which
@@ -168,6 +198,7 @@ function start() {
       document.body.classList.toggle('bare');
       place();
     } else if (key === 'c') fold(!panel.classList.contains('folded'));
+    else if (key === 's') saveImage();
     else if (key === 'l') toggle('lightPaths');
     else if (key === ' ' && !e.target.closest('button, input, summary')) {
       e.preventDefault();
@@ -214,6 +245,7 @@ var Module = {
   canvas,
   ready: start,
   onFrame,
+  onPicture,
   showError(text) {
     message.firstElementChild.textContent = text;
     message.hidden = false;

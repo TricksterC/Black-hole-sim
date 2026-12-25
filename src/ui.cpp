@@ -81,6 +81,11 @@ void drawLabels(const Overlay& overlay, ImVec2 screen) {
 
 }  // namespace
 
+void Ui::notify(std::string text) {
+    notice_ = std::move(text);
+    noticeUntil_ = glfwGetTime() + 5;
+}
+
 void Ui::draw(App& app) {
     if (!visible) return;
     Settings& s = app.settings;
@@ -91,6 +96,11 @@ void Ui::draw(App& app) {
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     const float em = ImGui::GetFontSize();
     drawLabels(app.overlay, screen);
+    if (glfwGetTime() < noticeUntil_) {
+        const float width = ImGui::CalcTextSize(notice_.c_str()).x;
+        ImGui::GetForegroundDrawList()->AddText({(screen.x - width) / 2, screen.y - 2.5f * em}, IM_COL32(236, 230, 222, 255),
+                                                notice_.c_str());
+    }
     ImGui::SetNextWindowPos({em * 0.8f, em * 0.8f}, ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowCollapsed(screen.x < 600, ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSizeConstraints({0, 0}, {screen.x, std::max(100.0f, screen.y - 1.6f * em)});
@@ -107,6 +117,7 @@ void Ui::draw(App& app) {
         ImGui::SameLine();
         if (ImGui::Button("Close")) app.view(76, 11);
         ImGui::Checkbox("Orbit slowly", &s.autoOrbit);
+        if (ImGui::Button("Save image")) saveRequested_ = true;
 
         if (ImGui::CollapsingHeader("Light paths", ImGuiTreeNodeFlags_DefaultOpen)) {
             bool on = s.lightPaths;
@@ -151,7 +162,7 @@ void Ui::draw(App& app) {
         }
         ImGui::Separator();
         ImGui::TextDisabled("%.0f fps at %.0f%% resolution", app.overlay.framesPerSecond, app.overlay.renderScale * 100);
-        ImGui::TextDisabled("Drag to orbit, scroll to zoom, H hides this");
+        ImGui::TextDisabled("Drag to orbit, scroll to zoom,\nS saves an image, H hides this");
         ImGui::PopItemWidth();
     }
     ImGui::End();

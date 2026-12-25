@@ -99,6 +99,7 @@ input[type="range"]::-moz-range-thumb {
   background: var(--fill); cursor: pointer; white-space: nowrap;
 }
 .row button:hover { background: var(--fill-strong); }
+.row button:disabled { opacity: 0.6; cursor: default; }
 .row button:active { background: rgb(237 160 77 / 0.25); }
 
 .switch { display: flex; align-items: center; justify-content: space-between; cursor: pointer; min-height: 24px; }

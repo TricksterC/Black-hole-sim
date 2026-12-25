@@ -1,6 +1,7 @@
 #pragma once
 #include <glm/glm.hpp>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -23,12 +24,27 @@ struct Overlay {
     float framesPerSecond = 0, renderScale = 1;
 };
 
+// A finished picture: rows from the top, four bytes a pixel, opaque.
+struct Image {
+    glm::ivec2 size{0};
+    std::vector<unsigned char> rgba;
+};
+
 // The simulation and its view, without any controls.
 class App {
 public:
     App(GLFWwindow* window, bool touch);
 
-    void frame(bool pointerOnPanel);  // everything but presenting the image
+    // Everything but presenting the image. Returns false when there is nothing
+    // new to present, which is while a picture is being taken.
+    bool frame(bool pointerOnPanel);
+
+    // Takes a sharp picture of the view, without panels, over the next frames.
+    // The scene stands still meanwhile. `done` receives the result.
+    void takePicture(glm::ivec2 size, int frames, std::function<void(const Image&)> done);
+    // The same shape as the window, with this many pixels on the longer side.
+    glm::ivec2 pictureSize(int longerSide) const;
+    bool takingPicture() const { return picture_.has_value(); }
 
     // Named views. With light paths on, they move the eye instead.
     void view(float inclinationDegrees, float distance);
@@ -60,8 +76,18 @@ private:
     void frameLightPaths();
     void reframeLightPaths();
     void ease(float seconds);
+    void continuePicture();
+
+    struct Picture {
+        glm::ivec2 size;
+        int frame = 0, frames;
+        GLuint texture = 0, fbo = 0;
+        std::function<void(const Image&)> done;
+    };
+    std::optional<Picture> picture_;
 
     GLFWwindow* window_;
+    float pixel_ = 1;  // framebuffer pixels per window unit
     ResolutionScaler scaler_;
     glm::vec4 insets_{0};
     glm::vec2 shift_{0};

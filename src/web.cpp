@@ -83,8 +83,7 @@ void webRun(App& instance, GLFWwindow* window) {
     emscripten_set_main_loop([] {
         try {
             glfwPollEvents();
-            app->frame(false);
-            EM_ASM({ Module.onFrame(); });
+            if (app->frame(false)) EM_ASM({ Module.onFrame(); });
         } catch (const std::exception& e) {
             emscripten_cancel_main_loop();
             webShowError(e.what());
@@ -138,6 +137,14 @@ EMSCRIPTEN_KEEPALIVE void bh_view(float inclination, float distance) { app->view
 
 EMSCRIPTEN_KEEPALIVE void bh_place(float inclination, float distance, float azimuth) {
     app->place(inclination, distance, azimuth);
+}
+
+// Hands the page a picture of the view in raw pixels; see saveImage in ui.js.
+EMSCRIPTEN_KEEPALIVE void bh_picture() {
+    // Phones get a smaller one: a frame of the full size could stall them.
+    app->takePicture(app->pictureSize(webHasTouch() ? 2560 : 3840), 16, [](const Image& image) {
+        EM_ASM({ Module.onPicture($0, $1, $2); }, image.rgba.data(), image.size.x, image.size.y);
+    });
 }
 
 EMSCRIPTEN_KEEPALIVE void bh_insets(float left, float top, float right, float bottom) {

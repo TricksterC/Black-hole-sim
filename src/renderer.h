@@ -34,6 +34,9 @@ public:
     // share, where 1 discards the past.
     void draw(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, float scale, float fresh);
 
+    // Where draw() puts the finished image: 0 is the window.
+    GLuint output = 0;
+
     // Traces into an offscreen image; with shadowOnly, white marks escape.
     void trace(const Settings& s, const OrbitCamera& camera, double time, glm::ivec2 size, bool shadowOnly = false,
                glm::vec2 jitterPixels = glm::vec2(0));
@@ -46,6 +49,7 @@ public:
     static constexpr double kTimeRepeats = 64 * 90.0;
 
     Framing framing;
+    float starSize = 1;  // in pixels, for pictures sharper than the window
     float dim = 1;  // scene brightness behind the light paths
 
 private:

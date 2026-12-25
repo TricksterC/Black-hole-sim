@@ -135,7 +135,59 @@ void App::draw(glm::ivec2 size, float scale, float fresh, float pixel) {
     label(overlay.photonSphere, -sphere * camera.up());
 }
 
-void App::frame(bool pointerOnPanel) {
+glm::ivec2 App::pictureSize(int longerSide) const {
+    GLint limit = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &limit);
+    const float scale = float(std::min(longerSide, limit)) / std::max(size_.x, size_.y);
+    return max(glm::ivec2(round(size_ * scale)), glm::ivec2(1));
+}
+
+void App::takePicture(glm::ivec2 size, int frames, std::function<void(const Image&)> done) {
+    if (picture_) return;
+    Picture p{.size = size, .frames = frames, .done = std::move(done)};
+    glGenTextures(1, &p.texture);
+    glBindTexture(GL_TEXTURE_2D, p.texture);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, size.x, size.y);
+    glGenFramebuffers(1, &p.fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, p.fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, p.texture, 0);
+    picture_ = std::move(p);
+}
+
+// Draws one of the slightly shifted frames that average to a smooth picture.
+void App::continuePicture() {
+    Picture& p = *picture_;
+    const Framing onScreen = renderer.framing;
+    renderer.framing.insets = glm::vec4(0);
+    renderer.output = p.fbo;
+    renderer.starSize = float(p.size.x) / size_.x;
+    draw(p.size, 1, 1.0f / float(p.frame + 1), pixel_ * renderer.starSize);
+    renderer.starSize = 1;
+    renderer.output = 0;
+    renderer.framing = onScreen;
+    if (++p.frame < p.frames) return;
+
+    Image image{p.size, std::vector<unsigned char>(size_t(p.size.x) * p.size.y * 4)};
+    glBindFramebuffer(GL_FRAMEBUFFER, p.fbo);
+    glReadPixels(0, 0, p.size.x, p.size.y, GL_RGBA, GL_UNSIGNED_BYTE, image.rgba.data());
+    glDeleteFramebuffers(1, &p.fbo);
+    glDeleteTextures(1, &p.texture);
+    // OpenGL starts at the bottom row; pictures start at the top.
+    const size_t row = size_t(p.size.x) * 4;
+    for (int y = 0; y < p.size.y / 2; ++y)
+        std::swap_ranges(&image.rgba[y * row], &image.rgba[y * row] + row, &image.rgba[(p.size.y - 1 - y) * row]);
+    for (size_t i = 3; i < image.rgba.size(); i += 4) image.rgba[i] = 255;
+    const auto done = std::move(p.done);
+    picture_.reset();
+    done(image);
+}
+
+bool App::frame(bool pointerOnPanel) {
+    if (picture_) {
+        continuePicture();
+        last_ = glfwGetTime();
+        return false;
+    }
     const double now = glfwGetTime();
     const float elapsed = float(now - last_), dt = std::min(elapsed, 0.1f);
     last_ = now;
@@ -145,7 +197,8 @@ void App::frame(bool pointerOnPanel) {
     glm::ivec2 size, windowSize;
     glfwGetFramebufferSize(window_, &size.x, &size.y);
     glfwGetWindowSize(window_, &windowSize.x, &windowSize.y);
-    if (size.x <= 0 || size.y <= 0) return;
+    if (size.x <= 0 || size.y <= 0) return false;
+    pixel_ = float(size.y) / float(windowSize.y);
     if (glm::vec2(size) != size_) {
         size_ = size;
         reframeLightPaths();
@@ -159,7 +212,8 @@ void App::frame(bool pointerOnPanel) {
     const bool easing = length(insets_ - renderer.framing.insets) + length(shift_ - renderer.framing.shift) > 1e-3f;
     ease(dt);
     const float scale = settings.autoResolution ? scaler_.update(elapsed) : settings.renderScale;
-    draw(size, scale, camera.moving() || easing ? 0.6f : 0.18f, float(size.y) / float(windowSize.y));
+    draw(size, scale, camera.moving() || easing ? 0.6f : 0.18f, pixel_);
     overlay.framesPerSecond = 1 / frameSeconds_;
     overlay.renderScale = scale;
+    return true;
 }

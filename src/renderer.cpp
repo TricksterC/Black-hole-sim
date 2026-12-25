@@ -135,7 +135,7 @@ void Renderer::trace(const Settings& s, const OrbitCamera& camera, double time, 
     real("uHorizon", kerr::horizon(traceSpin));
     real("uStepScale", s.stepScale);
     real("uEscapeRadius", std::max(60.0, 1.2 * camera.distance()));
-    real("uPixelAngle", 2 * tangent.y / size.y);
+    real("uPixelAngle", 2 * tangent.y / size.y * starSize);
     real("uStarBrightness", s.starBrightness);
     real("uSpin", s.spin);
     real("uDiskInner", kerr::isco(s.spin));
@@ -212,7 +212,7 @@ void Renderer::draw(const Settings& s, const OrbitCamera& camera, double time, g
     glDisable(GL_BLEND);
     if (s.bloom > 0) bloom();
 
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, output);
     glViewport(0, 0, size.x, size.y);
     composite_.use();
     glUniform1f(composite_.uniform("uExposure"), s.exposure * dim);

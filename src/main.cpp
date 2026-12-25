@@ -2,8 +2,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <exception>
-#include <fstream>
+#include <filesystem>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -12,6 +13,7 @@
 #ifdef __EMSCRIPTEN__
 #include "web.h"
 #else
+#include "png.h"
 #include "ui.h"
 #endif
 
@@ -33,7 +35,7 @@ constexpr const char* kUsage =
     "  --strict                    physical Doppler contrast, no bloom\n"
     "  --light-paths               show how light reaches the viewer\n"
     "  --time T                    simulated time to start at, GM/c^3\n"
-    "  --screenshot FILE.ppm       save one image and exit\n"
+    "  --screenshot FILE.png       save one image and exit\n"
     "  --benchmark FRAMES          time full-resolution frames and exit\n";
 
 // Reads the command line into options and the app's settings. The app is built
@@ -71,16 +73,20 @@ Start parse(int argc, char** argv) {
 }
 
 #ifndef __EMSCRIPTEN__
-void screenshot(const Options& o) {
-    // Average many shifted frames for smooth edges.
-    for (int i = 0; i < 32; ++i) app->draw(o.size, 1, 1.0f / (i + 1), 1);
-    std::string rgba(size_t(o.size.x) * o.size.y * 4, '\0');
-    glReadPixels(0, 0, o.size.x, o.size.y, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-    std::ofstream file(o.screenshot, std::ios::binary);
-    file << "P6\n" << o.size.x << ' ' << o.size.y << "\n255\n";
-    for (int y = o.size.y - 1; y >= 0; --y)
-        for (int x = 0; x < o.size.x; ++x) file.write(&rgba[(size_t(y) * o.size.x + x) * 4], 3);
-    if (!file) throw std::runtime_error("Could not write " + o.screenshot);
+// Saves a picture named after the time, and tells the user where it went.
+void savePicture(Ui& ui) {
+    if (app->takingPicture()) return;
+    app->takePicture(app->pictureSize(3840), 16, [&ui](const Image& image) {
+        char name[64];
+        const std::time_t now = std::time(nullptr);
+        std::strftime(name, sizeof name, "black-hole-%Y%m%d-%H%M%S.png", std::localtime(&now));
+        try {
+            writePng(name, image);
+            ui.notify("Saved " + std::filesystem::absolute(name).string());
+        } catch (const std::exception& e) {
+            ui.notify(e.what());
+        }
+    });
 }
 
 void benchmark(const Options& o) {
@@ -117,7 +123,10 @@ int run(int argc, char** argv) {
     app->settle(options.size);
     if (offscreen) {
         if (options.benchmark > 0) benchmark(options);
-        if (!options.screenshot.empty()) screenshot(options);
+        if (!options.screenshot.empty()) {
+            app->takePicture(options.size, 32, [&](const Image& image) { writePng(options.screenshot, image); });
+            while (app->takingPicture()) app->frame(false);
+        }
         return 0;
     }
     // Set before the Ui, which chains its own handlers onto these.
@@ -126,6 +135,7 @@ int run(int argc, char** argv) {
         if (action != GLFW_PRESS || ui->wantsKeyboard()) return;
         if (key == GLFW_KEY_H) ui->visible = !ui->visible;
         if (key == GLFW_KEY_L) app->setLightPaths(!app->settings.lightPaths);
+        if (key == GLFW_KEY_S) savePicture(*ui);
         if (key == GLFW_KEY_SPACE) app->settings.paused = !app->settings.paused;
         if (key == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(w, GLFW_TRUE);
     });
@@ -136,8 +146,9 @@ int run(int argc, char** argv) {
     ui = &panel;
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
-        app->frame(ui->wantsMouse());
+        if (!app->frame(ui->wantsMouse())) continue;
         ui->draw(*app);
+        if (ui->takeSaveRequest()) savePicture(*ui);
         glfwSwapBuffers(window);
     }
 #endif
