@@ -37,6 +37,7 @@ add_custom_command(
 
 add_library(sim STATIC
   src/gl_util.cpp
+  src/kerr.cpp
   ${CMAKE_BINARY_DIR}/embedded.cpp)
 target_include_directories(sim PUBLIC src)
 target_link_libraries(sim PUBLIC glm::glm)
@@ -59,4 +60,13 @@ if(EMSCRIPTEN)
 else()
   # Desktop uses OpenGL ES 3 too, so the shaders are identical to the web ones.
   target_link_libraries(sim PUBLIC glfw GLESv2)
+endif()
+
+if(NOT EMSCRIPTEN)
+  enable_testing()
+  add_executable(kerr_test tests/kerr_test.cpp)
+  target_link_libraries(kerr_test PRIVATE sim)
+  foreach(name formulas conservation capture deflection disk)
+    add_test(NAME kerr_${name} COMMAND kerr_test ${name})
+  endforeach()
 endif()
